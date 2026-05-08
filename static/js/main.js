@@ -203,8 +203,19 @@ function addCandidateRow() {
 
 // ── VOTE TYPE TOGGLE ────────────────────────────────────
 function onVoteTypeChange(val) {
-  const maxDiv = document.getElementById('max-choices-group');
+  const maxDiv     = document.getElementById('max-choices-group');
+  const winnersDiv = document.getElementById('num-winners-group');
   if (maxDiv) maxDiv.style.display = val === 'single' ? 'none' : 'block';
+  if (winnersDiv) winnersDiv.style.display = val === 'ranking' ? 'block' : 'none';
+}
+
+function onMaxChoicesChange(val) {
+  const winnersInput = document.getElementById('num-winners-input');
+  if (winnersInput) {
+    const max = parseInt(val) || 1;
+    winnersInput.max = max;
+    if (parseInt(winnersInput.value) > max) winnersInput.value = max;
+  }
 }
 
 // ── DB TYPE TABS ────────────────────────────────────────

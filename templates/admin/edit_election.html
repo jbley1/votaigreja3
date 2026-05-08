@@ -49,7 +49,12 @@
           </div>
           <div class="form-group" id="max-choices-group" style="{{ 'display:none' if election.vote_type=='single' else '' }}">
             <label class="form-label">Máx. escolhas</label>
-            <input type="number" name="max_choices" class="form-control" value="{{ election.max_choices }}" min="1" max="20">
+            <input type="number" name="max_choices" id="max-choices-input" class="form-control" value="{{ election.max_choices }}" min="1" max="20" oninput="onMaxChoicesChange(this.value)">
+          </div>
+          <div class="form-group" id="num-winners-group" style="{{ 'display:none' if election.vote_type != 'ranking' else '' }}">
+            <label class="form-label">Quantidade de eleitos</label>
+            <input type="number" name="num_winners" id="num-winners-input" class="form-control" value="{{ election.num_winners }}" min="1" max="{{ election.max_choices }}">
+            <div class="form-hint">Quantos candidatos serão eleitos em ordem (ex: os 3 mais votados).</div>
           </div>
         </div>
         <div class="form-group">

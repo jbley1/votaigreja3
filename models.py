@@ -134,6 +134,7 @@ class Election(db.Model):
 
     vote_type   = db.Column(db.String(20), default='single', nullable=False)
     max_choices = db.Column(db.Integer,    default=1,        nullable=False)
+    num_winners = db.Column(db.Integer,    default=1,        nullable=False)
     is_paused   = db.Column(db.Boolean,    default=False,    nullable=False)
     paused_at   = db.Column(db.DateTime,   nullable=True)
     pause_reason = db.Column(db.String(300), nullable=True)

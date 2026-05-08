@@ -66,8 +66,13 @@
           </div>
           <div class="form-group" id="max-choices-group" style="display:none;">
             <label class="form-label">Máximo de escolhas</label>
-            <input type="number" name="max_choices" class="form-control" value="2" min="2" max="20">
+            <input type="number" name="max_choices" id="max-choices-input" class="form-control" value="1" min="1" max="20" oninput="onMaxChoicesChange(this.value)">
             <div class="form-hint">Quantos candidatos cada eleitor pode escolher/ranquear.</div>
+          </div>
+          <div class="form-group" id="num-winners-group" style="display:none;">
+            <label class="form-label">Quantidade de eleitos</label>
+            <input type="number" name="num_winners" id="num-winners-input" class="form-control" value="1" min="1" max="20">
+            <div class="form-hint">Quantos candidatos serão eleitos em ordem (ex: os 3 mais votados).</div>
           </div>
         </div>
         <div class="form-group">
