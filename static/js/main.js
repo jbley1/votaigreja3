@@ -210,12 +210,7 @@ function onVoteTypeChange(val) {
 }
 
 function onMaxChoicesChange(val) {
-  const winnersInput = document.getElementById('num-winners-input');
-  if (winnersInput) {
-    const max = parseInt(val) || 1;
-    winnersInput.max = max;
-    if (parseInt(winnersInput.value) > max) winnersInput.value = max;
-  }
+  // sem restrição de max no frontend — backend valida num_winners <= max_choices
 }
 
 // ── DB TYPE TABS ────────────────────────────────────────
