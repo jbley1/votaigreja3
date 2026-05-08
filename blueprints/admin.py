@@ -150,7 +150,7 @@ def create_election():
             location=location, start_date=start_date, end_date=end_date,
             created_by=current_user.id, cover_image=cover,
             vote_type=vote_type, max_choices=max(1, max_choices),
-            num_winners=max(1, min(num_winners, max_choices)),
+            num_winners=max(1, num_winners),
             results_public=results_public,
             status=initial_status,
         )
@@ -235,10 +235,7 @@ def edit_election(eid):
         e.location       = request.form.get('location','').strip()    or None
         e.vote_type      = request.form.get('vote_type', e.vote_type)
         e.max_choices    = request.form.get('max_choices', e.max_choices, type=int)
-        e.num_winners    = max(1, min(
-            request.form.get('num_winners', e.num_winners, type=int),
-            e.max_choices
-        ))
+        e.num_winners    = max(1, request.form.get('num_winners', e.num_winners, type=int))
         e.results_public = request.form.get('results_public') == 'on'
         new_cover = request.files.get('cover_image')
         if new_cover and new_cover.filename:
