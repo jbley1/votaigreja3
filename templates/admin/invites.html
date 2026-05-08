@@ -1,0 +1,235 @@
+{% extends "base.html" %}
+{% block title %}Acesso de Eleitores{% endblock %}
+{% block page_title %}Acesso de Eleitores{% endblock %}
+{% block content %}
+<div class="invites-wrap">
+
+  {% if 'localhost' in app_base_url or '127.0.0.1' in app_base_url %}
+  <div class="alert alert-warning" style="margin-bottom:16px;">
+    <i class="bi bi-exclamation-triangle-fill"></i>
+    <span><strong>Atenção:</strong> Acessando via <code>localhost</code>. Para funcionar em outros dispositivos, acesse pelo IP da máquina (ex: <code>http://192.168.x.x:5000</code>).</span>
+  </div>
+  {% endif %}
+
+  {% set login_url = app_base_url + url_for('auth.login') %}
+  <div class="invite-base-url-bar">
+    <i class="bi bi-globe2 text-gold"></i>
+    <span>Link de acesso dos eleitores:</span>
+    <code id="baseUrlDisplay">{{ login_url }}</code>
+    <button class="btn btn-sm btn-outline" id="copyLinkTopBtn" title="Copiar link de login"><i class="bi bi-clipboard"></i></button>
+    <button class="btn btn-sm btn-gold" id="showLoginQRBtn" title="QR Code de acesso"><i class="bi bi-qr-code"></i> QR Code</button>
+  </div>
+
+  <div class="alert" style="background:var(--blue-l);border:1px solid #93c5fd;margin-bottom:20px;border-radius:var(--radius-sm);padding:14px 18px;font-size:14px;">
+    <i class="bi bi-info-circle-fill" style="color:#1d4ed8;margin-right:8px;"></i>
+    <strong>Como funciona:</strong> Cadastre os eleitores em <strong>Membros</strong> informando CPF e senha.
+    Em seguida, compartilhe o link ou QR Code acima — ao clicar, o eleitor vai direto para a tela de login.
+  </div>
+
+  <div class="invites-top-grid">
+    <div class="card">
+      <div class="card-header">
+        <div class="card-title"><i class="bi bi-qr-code text-gold"></i> QR Code de Acesso</div>
+      </div>
+      <div class="card-body" style="text-align:center;">
+        <p style="font-size:13px;color:var(--text-2);margin-bottom:16px;">
+          Exiba o QR Code na reunião ou imprima para distribuição.
+          Ao escanear, o eleitor é direcionado à tela de login.
+        </p>
+        <button class="btn btn-gold" id="genQRBtn"><i class="bi bi-qr-code-scan"></i> Gerar QR Code de Login</button>
+        <div id="qrInlineBox" style="display:none;margin-top:20px;">
+          <img id="qrInlineImg" src="" alt="QR Code" style="width:200px;height:200px;border-radius:8px;border:3px solid var(--border);">
+          <div style="margin-top:10px;display:flex;gap:8px;justify-content:center;flex-wrap:wrap;">
+            <button class="btn btn-outline btn-sm" id="copyLoginBtn"><i class="bi bi-clipboard"></i> Copiar Link</button>
+            <a id="qrInlineDownload" href="#" download="qr_votaigreja_login.png" class="btn btn-outline btn-sm"><i class="bi bi-download"></i> Baixar</a>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="card invite-tips-card">
+      <div class="card-body">
+        <div style="font-size:32px;margin-bottom:12px;">📲</div>
+        <h3 style="font-family:var(--font-d);font-size:16px;margin-bottom:10px;color:white;">Como compartilhar?</h3>
+        <ul style="font-size:13px;opacity:.85;line-height:2.2;padding-left:16px;color:white;">
+          <li>Copie o link e envie via WhatsApp</li>
+          <li>Mostre o QR Code na reunião/culto</li>
+          <li>Imprima e distribua fisicamente</li>
+          <li>Cadastre o eleitor em <strong>Membros</strong> primeiro</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+
+  {% if invites %}
+  <div class="card">
+    <div class="card-header">
+      <div class="card-title"><i class="bi bi-list-ul"></i> Histórico de Convites</div>
+      <span style="font-size:12px;color:var(--text-2);">Somente histórico</span>
+    </div>
+    <div class="table-wrapper">
+      <table><thead><tr><th>Rótulo</th><th>Expira</th><th>Status</th><th>Usado por</th><th>Criado em</th><th></th></tr></thead>
+      <tbody>
+      {% for invite in invites %}
+      <tr>
+        <td><strong>{{ invite.label or '—' }}</strong></td>
+        <td style="font-size:12px;color:var(--text-2);">{{ invite.expires_at.strftime('%d/%m/%Y') if invite.expires_at else '∞' }}</td>
+        <td>{% if invite.is_used %}<span class="badge badge-finished">Usado</span>
+        {% elif invite.expires_at and invite.expires_at < now %}<span class="badge" style="background:var(--red-l);color:var(--red);">Expirado</span>
+        {% else %}<span class="badge badge-active">Disponível</span>{% endif %}</td>
+        <td style="font-size:13px;">{{ invite.used_by_user.full_name if invite.used_by_user else '—' }}</td>
+        <td style="font-size:12px;color:var(--text-2);">{{ invite.created_at.strftime('%d/%m/%Y') }}</td>
+        <td>
+          <form id="del-inv-{{ invite.id }}" method="POST" action="{{ url_for('admin.delete_invite', iid=invite.id) }}"></form>
+          <button type="button" class="btn btn-sm btn-icon btn-outline" onclick="confirmDelete('Excluir convite?','del-inv-{{ invite.id }}')">
+            <i class="bi bi-trash" style="color:var(--red)"></i>
+          </button>
+        </td>
+      </tr>
+      {% endfor %}
+      </tbody></table>
+    </div>
+  </div>
+  {% endif %}
+</div>
+
+<div class="qr-modal-backdrop" id="qrBackdrop" onclick="closeQR()" style="display:none;">
+  <div class="qr-modal" onclick="event.stopPropagation()">
+    <div class="qr-modal-header">
+      <span>QR Code — Acesso VotaIgreja</span>
+      <button class="qr-modal-close" onclick="closeQR()"><i class="bi bi-x-lg"></i></button>
+    </div>
+    <div class="qr-modal-body">
+      <img id="qrModalImg" src="" alt="QR Code" class="qr-modal-img">
+      <div class="qr-modal-url" id="qrModalUrl"></div>
+      <div class="qr-modal-btns">
+        <button class="btn btn-gold" id="copyModalBtn"><i class="bi bi-clipboard"></i> Copiar Link</button>
+        <a id="qrDownloadBtn" href="#" download="qrcode_votaigreja.png" class="btn btn-outline"><i class="bi bi-download"></i> Baixar QR</a>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+const LOGIN_URL = {{ (app_base_url + url_for('auth.login')) | tojson }};
+const QR_API = 'https://api.qrserver.com/v1/create-qr-code/?size=250x250&data=' + encodeURIComponent(LOGIN_URL);
+
+function copyText(text) {
+  if (navigator.clipboard) navigator.clipboard.writeText(text).then(() => showToast('✓ Copiado!')).catch(() => fallbackCopy(text));
+  else fallbackCopy(text);
+}
+function fallbackCopy(t) {
+  const el = document.createElement('textarea'); el.value = t;
+  Object.assign(el.style, {position:'fixed',opacity:'0'}); document.body.appendChild(el);
+  el.focus(); el.select();
+  try { document.execCommand('copy'); showToast('✓ Copiado!'); } catch(e){}
+  document.body.removeChild(el);
+}
+function showToast(msg) {
+  const t = document.createElement('div'); t.className = 'invite-toast'; t.textContent = msg;
+  document.body.appendChild(t);
+  requestAnimationFrame(() => t.classList.add('show'));
+  setTimeout(() => { t.classList.remove('show'); setTimeout(() => t.remove(), 300); }, 2200);
+}
+function openQRModal() {
+  document.getElementById('qrModalImg').src = QR_API;
+  document.getElementById('qrModalUrl').textContent = LOGIN_URL;
+  document.getElementById('qrDownloadBtn').href = QR_API;
+  document.getElementById('qrBackdrop').style.display = 'flex';
+  document.body.style.overflow = 'hidden';
+}
+function closeQR() { document.getElementById('qrBackdrop').style.display = 'none'; document.body.style.overflow = ''; }
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeQR(); });
+
+document.getElementById('showLoginQRBtn').addEventListener('click', openQRModal);
+document.getElementById('copyLinkTopBtn').addEventListener('click', () => copyText(LOGIN_URL));
+document.getElementById('copyModalBtn').addEventListener('click', () => copyText(LOGIN_URL));
+document.getElementById('copyLoginBtn').addEventListener('click', () => copyText(LOGIN_URL));
+
+document.getElementById('genQRBtn').addEventListener('click', () => {
+  const box = document.getElementById('qrInlineBox');
+  document.getElementById('qrInlineImg').src = QR_API;
+  document.getElementById('qrInlineDownload').href = QR_API;
+  box.style.display = 'block';
+  box.scrollIntoView({behavior:'smooth', block:'nearest'});
+});
+</script>
+<style>
+.invites-wrap { max-width: 900px; }
+
+/* URL bar */
+.invite-base-url-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  background: var(--surface-2);
+  border-radius: var(--radius-sm);
+  padding: 10px 14px;
+  margin-bottom: 16px;
+  font-size: 13px;
+}
+.invite-base-url-bar code {
+  background: var(--surface);
+  padding: 2px 8px;
+  border-radius: 4px;
+  font-size: 12px;
+  word-break: break-all;
+  flex: 1;
+  min-width: 0;
+}
+
+/* Grid superior */
+.invites-top-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 20px;
+  margin-bottom: 20px;
+}
+.invite-tips-card { background: linear-gradient(135deg,var(--navy),var(--navy-l)); border: none; }
+
+/* QR Modal */
+.qr-modal-backdrop { position:fixed;inset:0;background:rgba(0,0,0,.6);backdrop-filter:blur(4px);z-index:9000;display:flex;align-items:center;justify-content:center;padding:16px; }
+.qr-modal { background:var(--surface);border-radius:var(--radius);box-shadow:0 20px 60px rgba(0,0,0,.4);width:100%;max-width:380px;overflow:hidden; }
+.qr-modal-header { display:flex;align-items:center;justify-content:space-between;padding:16px 20px;border-bottom:1px solid var(--border);font-weight:700;font-size:15px; }
+.qr-modal-close { background:none;border:none;cursor:pointer;font-size:18px;color:var(--text-2);padding:4px;border-radius:6px;display:flex;align-items:center; }
+.qr-modal-body { padding:24px 20px;text-align:center; }
+.qr-modal-img { width:200px;height:200px;border-radius:8px;border:3px solid var(--border);margin-bottom:16px; }
+.qr-modal-url { font-size:11px;color:var(--text-2);word-break:break-all;background:var(--surface-2);border-radius:6px;padding:8px 12px;margin-bottom:16px;text-align:left; }
+.qr-modal-btns { display:flex;gap:10px;justify-content:center;flex-wrap:wrap; }
+.qr-modal-btns .btn { flex:1;min-width:120px; }
+
+/* Toast */
+.invite-toast { position:fixed;bottom:24px;left:50%;transform:translateX(-50%) translateY(20px);background:var(--navy);color:white;padding:10px 20px;border-radius:20px;font-size:14px;z-index:9999;opacity:0;transition:opacity .25s,transform .25s;pointer-events:none;white-space:nowrap;box-shadow:0 4px 16px rgba(0,0,0,.3); }
+.invite-toast.show { opacity:1;transform:translateX(-50%) translateY(0); }
+
+/* ── Mobile ── */
+@media (max-width: 639px) {
+  .invites-top-grid { grid-template-columns: 1fr; }
+  .invite-tips-card { display: none; }
+
+  .invite-base-url-bar {
+    flex-direction: column;
+    align-items: stretch;
+    font-size: 12px;
+    gap: 6px;
+  }
+  .invite-base-url-bar code {
+    width: 100%;
+    display: block;
+    background: var(--surface);
+    padding: 6px 8px;
+  }
+  .invite-base-url-bar .btn {
+    width: 100%;
+    justify-content: center;
+  }
+  /* Botões QR inline lado a lado */
+  #qrInlineBox > div { flex-wrap: nowrap; }
+
+  .qr-modal-img { width: 160px; height: 160px; }
+  .qr-modal-btns .btn { flex: 1 1 100%; }
+}
+</style>
+{% endblock %}

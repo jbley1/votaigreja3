@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% block title %}Entrar{% endblock %}
+{% block auth_content %}
+<div class="auth-page">
+  <div class="auth-bg-pattern"></div>
+  <div class="auth-card">
+    <div class="auth-logo">
+      <div class="auth-logo-icon"><i class="bi bi-award-fill"></i></div>
+      <h1>VotaIgreja</h1>
+      <p>Sistema de Eleições Eclesiásticas</p>
+    </div>
+    <h2 class="auth-title">Acessar o Sistema</h2>
+    <form method="POST">
+      <div class="form-group">
+        <label class="form-label">CPF ou Usuário <span class="required">*</span></label>
+        <input type="text" name="login_input" class="form-control"
+               placeholder="999.999.999-99 ou nome de usuário"
+               autocomplete="username" autofocus required>
+        <div class="form-hint">Eleitores: informe seu CPF. Admins/Operadores: nome de usuário.</div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Senha <span class="required">*</span></label>
+        <input type="password" name="password" class="form-control"
+               placeholder="••••••••" autocomplete="current-password" required>
+      </div>
+      <div class="form-group" style="display:flex;align-items:center;gap:8px;">
+        <input type="checkbox" name="remember" id="remember"
+               style="width:16px;height:16px;accent-color:var(--gold)">
+        <label for="remember" style="font-size:13px;color:var(--text-2);cursor:pointer;font-weight:600;">
+          Lembrar de mim
+        </label>
+      </div>
+      <button type="submit" class="btn btn-primary btn-block btn-lg mt-2">
+        <i class="bi bi-box-arrow-in-right"></i> Entrar
+      </button>
+    </form>
+    <div style="text-align:center;margin-top:16px;">
+      <a href="{{ url_for('auth.forgot_password') }}" style="font-size:13px;color:var(--gold);font-weight:600;">
+        Esqueci minha senha
+      </a>
+    </div>
+    <div class="text-divider mt-3">Deus abençoe sua votação</div>
+    <p style="text-align:center;font-size:12px;color:var(--text-2);">
+      <i class="bi bi-shield-lock-fill"></i>&nbsp; Acesso seguro · Dados protegidos
+    </p>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+{% block title %}Dashboard{% endblock %}
+{% block page_title %}Dashboard{% endblock %}
+{% block topbar_actions %}
+  <a href="{{ url_for('admin.create_election') }}" class="btn btn-gold btn-sm"><i class="bi bi-plus-circle-fill"></i> Nova Eleição</a>
+{% endblock %}
+{% block content %}
+<div class="verse-banner">
+  <div class="verse-icon"><i class="bi bi-book-fill"></i></div>
+  <div><div class="verse-text">"Aquele que é fiel no mínimo, também é fiel no muito."</div><div class="verse-ref">— Lucas 16:10</div></div>
+</div>
+<div class="stats-grid">
+  <div class="stat-card"><div class="stat-icon navy"><i class="bi bi-people-fill"></i></div><div class="stat-info"><div class="stat-value">{{ total_users }}</div><div class="stat-label">Membros</div></div></div>
+  <div class="stat-card"><div class="stat-icon gold"><i class="bi bi-ballot-fill"></i></div><div class="stat-info"><div class="stat-value">{{ total_elections }}</div><div class="stat-label">Eleições</div></div></div>
+  <div class="stat-card"><div class="stat-icon green"><i class="bi bi-broadcast"></i></div><div class="stat-info"><div class="stat-value">{{ active_elections }}</div><div class="stat-label">Ativas</div></div></div>
+  <div class="stat-card"><div class="stat-icon orange"><i class="bi bi-pause-circle-fill"></i></div><div class="stat-info"><div class="stat-value">{{ paused_elections }}</div><div class="stat-label">Pausadas</div></div></div>
+  <div class="stat-card"><div class="stat-icon red"><i class="bi bi-check2-square"></i></div><div class="stat-info"><div class="stat-value">{{ total_votes }}</div><div class="stat-label">Participantes</div></div></div>
+</div>
+<div class="dashboard-main-grid">
+  <div class="card">
+    <div class="card-header"><div class="card-title"><i class="bi bi-ballot-fill text-gold"></i> Eleições Recentes</div><a href="{{ url_for('admin.elections') }}" class="btn btn-outline btn-sm">Ver todas</a></div>
+    {% if recent_elections %}
+    <div class="table-wrapper"><table>
+      <thead><tr><th>Eleição</th><th>Cargo</th><th>Tipo</th><th>Status</th><th>Votos</th><th></th></tr></thead>
+      <tbody>
+      {% for e in recent_elections %}
+      <tr>
+        <td><strong>{{ e.title }}</strong><br><span style="font-size:11px;color:var(--text-2)">{{ e.location or '' }}</span></td>
+        <td>{{ e.position }}</td>
+        <td><span style="font-size:11px;background:var(--gold-pale);color:var(--gold);padding:2px 6px;border-radius:4px;font-weight:700;">{{ {'single':'Único','multiple':'Múltiplo','ranking':'Ranking'}.get(e.vote_type,'—') }}</span></td>
+        <td><span class="badge badge-{{ 'paused' if e.is_paused else e.computed_status }}">{{ 'Pausada' if e.is_paused else {'active':'Ativa','pending':'Pendente','finished':'Encerrada'}.get(e.computed_status,'—') }}</span></td>
+        <td><strong>{{ e.total_votes }}</strong></td>
+        <td><a href="{{ url_for('admin.election_detail', eid=e.id) }}" class="btn btn-outline btn-sm btn-icon"><i class="bi bi-eye"></i></a></td>
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table></div>
+    {% else %}
+    <div class="empty-state"><div class="empty-state-icon"><i class="bi bi-ballot"></i></div><h3>Nenhuma eleição</h3><a href="{{ url_for('admin.create_election') }}" class="btn btn-gold mt-2"><i class="bi bi-plus-circle-fill"></i> Criar primeira eleição</a></div>
+    {% endif %}
+  </div>
+  <div class="card">
+    <div class="card-header"><div class="card-title"><i class="bi bi-shield-check text-gold"></i> Log Recente</div><a href="{{ url_for('admin.audit_log') }}" class="btn btn-outline btn-sm">Ver tudo</a></div>
+    <div class="card-body" style="padding:12px;">
+    {% for log in recent_logs %}
+    <div class="audit-entry action-{{ log.action }}">
+      <div class="action">{{ log.action.replace('_',' ').title() }}</div>
+      <div class="meta">
+        {% if log.user %}{{ log.user.username }}{% else %}sistema{% endif %} · {{ log.created_at.strftime('%d/%m %H:%M') }}
+      </div>
+    </div>
+    {% else %}<p style="color:var(--text-2);font-size:13px;padding:8px;">Nenhum registro ainda.</p>{% endfor %}
+    </div>
+  </div>
+</div>
+{% endblock %}

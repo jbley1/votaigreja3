@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% block title %}Voto Registrado{% endblock %}
+{% block page_title %}Voto Registrado{% endblock %}
+{% block content %}
+<div style="max-width:520px;margin:0 auto;text-align:center;padding:60px 20px;">
+  <div style="font-size:72px;margin-bottom:20px;animation:pulse 2s infinite;">🙏</div>
+  <h2 style="font-family:var(--font-d);font-size:26px;color:var(--navy);margin-bottom:12px;">
+    Seu voto foi registrado!
+  </h2>
+  <p style="color:var(--text-2);font-size:15px;line-height:1.7;margin-bottom:24px;">
+    Obrigado por participar desta eleição.<br>
+    <strong>{{ election.title }}</strong>
+  </p>
+
+  <div class="alert alert-info" style="text-align:left;margin-bottom:24px;">
+    <i class="bi bi-clock-fill"></i>
+    <span>
+      Os resultados estarão disponíveis quando a votação for <strong>encerrada</strong>
+      em <strong>{{ election.end_date.strftime('%d/%m/%Y às %H:%M') }}</strong>.
+    </span>
+  </div>
+
+  <div style="background:var(--gold-pale);border-radius:var(--radius);padding:20px 24px;margin-bottom:24px;border:1px solid rgba(201,146,42,.2);">
+    <div class="verse-text" style="font-size:15px;">"Tudo o que fizerdes, fazei-o de todo o coração, como para o Senhor."</div>
+    <div class="verse-ref" style="margin-top:8px;">— Colossenses 3:23</div>
+  </div>
+
+  <div style="display:flex;gap:12px;justify-content:center;flex-wrap:wrap;">
+    <a href="{{ url_for('voter.dashboard') }}" class="btn btn-outline btn-lg">
+      <i class="bi bi-house-fill"></i> Início
+    </a>
+    <a href="{{ url_for('voter.history') }}" class="btn btn-primary btn-lg">
+      <i class="bi bi-clock-history"></i> Meu Histórico
+    </a>
+  </div>
+</div>
+
+<style>
+@keyframes pulse {
+  0%, 100% { transform: scale(1); }
+  50%       { transform: scale(1.1); }
+}
+</style>
+{% endblock %}

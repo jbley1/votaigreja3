@@ -1,0 +1,109 @@
+{% extends "base.html" %}
+{% block title %}Eleições Ativas{% endblock %}
+{% block page_title %}Eleições Disponíveis{% endblock %}
+{% block content %}
+<div class="verse-banner">
+  <div class="verse-icon"><i class="bi bi-book-fill"></i></div>
+  <div>
+    <div class="verse-text">"Sede uns para com os outros prestativos, misericordiosos, perdoando-vos mutuamente."</div>
+    <div class="verse-ref">— Efésios 4:32</div>
+  </div>
+</div>
+
+<!-- Filtros -->
+<form method="GET">
+<div class="filter-bar">
+  <div><label>Data</label>
+    <input type="date" name="date" class="form-control" value="{{ date_filter }}">
+  </div>
+  {% if positions %}
+  <div><label>Cargo</label>
+    <select name="position" class="form-control">
+      <option value="">Todos os cargos</option>
+      {% for p in positions %}
+      <option value="{{ p }}" {% if position_filter==p %}selected{% endif %}>{{ p }}</option>
+      {% endfor %}
+    </select>
+  </div>
+  {% endif %}
+  {% if locations %}
+  <div><label>Local</label>
+    <select name="location" class="form-control">
+      <option value="">Todos os locais</option>
+      {% for l in locations %}
+      <option value="{{ l }}" {% if location_filter==l %}selected{% endif %}>{{ l }}</option>
+      {% endfor %}
+    </select>
+  </div>
+  {% endif %}
+  <div class="filter-actions">
+    <button type="submit" class="btn btn-primary btn-sm"><i class="bi bi-search"></i> Filtrar</button>
+    <a href="{{ url_for('voter.dashboard') }}" class="btn btn-outline btn-sm">Limpar</a>
+  </div>
+</div>
+</form>
+
+{% if elections %}
+<div class="elections-grid">
+{% for e in elections %}
+{% set voted = e.id in voted_ids %}
+{% set can_see = e.voter_can_see_results() %}
+<div class="election-card">
+  <div class="election-card-cover">
+    {% if e.cover_image %}
+      <img src="{{ url_for('uploaded_file', filename=e.cover_image) }}" alt="">
+    {% else %}
+      <div class="election-card-cover-placeholder"><i class="bi bi-award"></i></div>
+    {% endif %}
+    {% if e.is_paused %}
+      <span class="election-status-badge status-paused">II Pausada</span>
+    {% else %}
+      <span class="election-status-badge status-active">● Ativa</span>
+    {% endif %}
+  </div>
+  <div class="election-card-body">
+    <div class="election-card-position">{{ e.position }}</div>
+    <div class="election-card-title">{{ e.title }}</div>
+    <div class="election-card-meta">
+      {% if e.location %}<span><i class="bi bi-geo-alt"></i> {{ e.location }}</span>{% endif %}
+      <span><i class="bi bi-clock"></i> Encerra {{ e.end_date.strftime('%d/%m/%Y às %H:%M') }}</span>
+      <span><i class="bi bi-people"></i> {{ e.candidates.count() }} candidatos</span>
+      <span><i class="bi bi-list-check"></i>
+        {{ {'single':'Voto único','multiple':'Múltipla escolha (até '+e.max_choices|string+')','ranking':'Ranking'}.get(e.vote_type,'—') }}
+      </span>
+    </div>
+  </div>
+  <div class="election-card-footer">
+    {% if voted %}
+      <div class="voted-badge"><i class="bi bi-check-circle-fill"></i> Votei</div>
+      {% if can_see %}
+        <a href="{{ url_for('voter.results', eid=e.id) }}" class="btn btn-outline btn-sm">
+          <i class="bi bi-bar-chart-fill"></i> Ver Resultado
+        </a>
+      {% else %}
+        <span style="font-size:12px;color:var(--text-2);">
+          <i class="bi bi-hourglass-split"></i> Aguardando encerramento
+        </span>
+      {% endif %}
+    {% elif e.is_paused %}
+      <span style="font-size:13px;color:var(--orange);font-weight:700;">
+        <i class="bi bi-pause-circle-fill"></i> Pausada
+      </span>
+    {% else %}
+      <span></span>
+      <a href="{{ url_for('voter.vote', eid=e.id) }}" class="btn btn-gold btn-sm">
+        <i class="bi bi-check2-square"></i> Votar Agora
+      </a>
+    {% endif %}
+  </div>
+</div>
+{% endfor %}
+</div>
+{% else %}
+<div class="empty-state" style="background:var(--surface);border-radius:var(--radius);border:1px solid var(--border);padding:60px;">
+  <div class="empty-state-icon"><i class="bi bi-ballot"></i></div>
+  <h3>Nenhuma eleição ativa no momento</h3>
+  <p>Quando novas eleições forem abertas, elas aparecerão aqui.</p>
+</div>
+{% endif %}
+{% endblock %}

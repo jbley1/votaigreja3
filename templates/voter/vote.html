@@ -1,0 +1,184 @@
+{% extends "base.html" %}
+{% block title %}Votar — {{ election.title }}{% endblock %}
+{% block page_title %}Registrar Voto{% endblock %}
+{% block content %}
+<input type="hidden" id="election-id" value="{{ election.id }}">
+<div style="max-width:900px;">
+  <a href="{{ url_for('voter.dashboard') }}" class="btn btn-outline btn-sm mb-3">
+    <i class="bi bi-arrow-left"></i> Voltar
+  </a>
+
+  <!-- Header da eleição -->
+  <div class="card mb-3">
+    <div class="vote-election-header">
+      {% if election.cover_image %}
+      <img src="{{ url_for('uploaded_file', filename=election.cover_image) }}"
+           style="width:72px;height:72px;border-radius:var(--radius-sm);object-fit:cover;flex-shrink:0;" alt="">
+      {% endif %}
+      <div style="flex:1;min-width:0;">
+        <div style="font-size:11px;font-weight:700;text-transform:uppercase;color:var(--gold);margin-bottom:4px;">
+          {{ election.position }}
+        </div>
+        <h2 style="font-family:var(--font-d);font-size:18px;color:var(--navy);margin-bottom:4px;">{{ election.title }}</h2>
+        <div style="font-size:13px;color:var(--text-2);display:flex;gap:12px;flex-wrap:wrap;">
+          {% if election.location %}<span><i class="bi bi-geo-alt"></i> {{ election.location }}</span>{% endif %}
+          <span><i class="bi bi-clock"></i> Encerra {{ election.end_date.strftime('%d/%m/%Y %H:%M') }}</span>
+          <span><i class="bi bi-list-check"></i>
+            {% if election.vote_type == 'single' %}Escolha 1 candidato
+            {% elif election.vote_type == 'multiple' %}Escolha até {{ election.max_choices }} candidato(s)
+            {% else %}Ordene seus {{ election.max_choices }} favoritos{% endif %}
+          </span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Instrução -->
+  <div class="alert alert-info mb-3">
+    <i class="bi bi-shield-lock-fill"></i>
+    {% if election.vote_type == 'single' %}
+    <span>Selecione <strong>um candidato</strong> e confirme. O voto é secreto e <strong>não pode ser alterado</strong>.</span>
+    {% elif election.vote_type == 'multiple' %}
+    <span>Selecione <strong>até {{ election.max_choices }} candidato(s)</strong>. O voto é secreto e <strong>não pode ser alterado</strong>.</span>
+    {% else %}
+    <span>Atribua uma <strong>posição (1º, 2º, 3º…)</strong> para cada favorito. Posições únicas por candidato.</span>
+    {% endif %}
+  </div>
+
+  {% if election.vote_type == 'multiple' %}
+  <div style="display:flex;align-items:center;gap:12px;margin-bottom:16px;padding:12px 16px;background:var(--surface-2);border-radius:var(--radius-sm);border:1px solid var(--border);">
+    <i class="bi bi-check-circle" style="font-size:18px;color:var(--gold)"></i>
+    <span style="font-size:13px;font-weight:600;" id="selection-counter">0 selecionado(s)</span>
+    <input type="hidden" id="max-choices" value="{{ election.max_choices }}">
+  </div>
+  {% endif %}
+
+  <form method="POST" id="vote-form">
+    {% if election.vote_type == 'single' %}
+    <!-- VOTO ÚNICO -->
+    <div class="candidates-grid">
+      {% for c in candidates %}
+      <label class="candidate-card" for="c-{{ c.id }}" data-mode="single" data-candidate-id="{{ c.id }}">
+        <input type="radio" name="candidate_id" id="c-{{ c.id }}" value="{{ c.id }}">
+        <div class="check-icon"><i class="bi bi-check"></i></div>
+        <div class="candidate-photo">
+          {% if c.photo_path %}<img src="{{ url_for('uploaded_file', filename=c.photo_path) }}" alt="{{ c.name }}">
+          {% else %}<i class="bi bi-person"></i>{% endif %}
+        </div>
+        <div class="candidate-name">{{ c.name }}</div>
+        <div class="candidate-meta">
+          {% if c.church %}<span><i class="bi bi-building" style="font-size:10px;"></i> {{ c.church }}</span>{% endif %}
+          {% if c.district %}<span><i class="bi bi-geo" style="font-size:10px;"></i> {{ c.district }}</span>{% endif %}
+          {% if c.age %}<span>{{ c.age }} anos</span>{% endif %}
+        </div>
+        {% if c.description %}<div class="candidate-desc">{{ c.description[:100] }}</div>{% endif %}
+      </label>
+      {% endfor %}
+    </div>
+
+    {% elif election.vote_type == 'multiple' %}
+    <!-- MÚLTIPLA ESCOLHA -->
+    <div class="candidates-grid">
+      {% for c in candidates %}
+      <label class="candidate-card" for="cb-{{ c.id }}" data-mode="multiple" data-candidate-id="{{ c.id }}">
+        <input type="checkbox" name="candidate_ids" id="cb-{{ c.id }}" value="{{ c.id }}">
+        <div class="check-icon"><i class="bi bi-check"></i></div>
+        <div class="candidate-photo">
+          {% if c.photo_path %}<img src="{{ url_for('uploaded_file', filename=c.photo_path) }}" alt="{{ c.name }}">
+          {% else %}<i class="bi bi-person"></i>{% endif %}
+        </div>
+        <div class="candidate-name">{{ c.name }}</div>
+        <div class="candidate-meta">
+          {% if c.church %}<span>{{ c.church }}</span>{% endif %}
+          {% if c.district %}<span>{{ c.district }}</span>{% endif %}
+        </div>
+        {% if c.description %}<div class="candidate-desc">{{ c.description[:80] }}</div>{% endif %}
+      </label>
+      {% endfor %}
+    </div>
+
+    {% else %}
+    <!-- RANKING -->
+    <div class="candidates-grid">
+      {% for c in candidates %}
+      <div class="candidate-card" style="cursor:default;position:relative;">
+        <div class="rank-badge-input">
+          <select name="rank_{{ c.id }}" title="Posição para {{ c.name }}">
+            <option value="">—</option>
+            {% for pos in range(1, election.max_choices+1) %}
+            <option value="{{ pos }}">{{ pos }}º</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="candidate-photo" style="margin-top:16px;">
+          {% if c.photo_path %}<img src="{{ url_for('uploaded_file', filename=c.photo_path) }}" alt="{{ c.name }}">
+          {% else %}<i class="bi bi-person"></i>{% endif %}
+        </div>
+        <div class="candidate-name">{{ c.name }}</div>
+        <div class="candidate-meta">
+          {% if c.church %}<span>{{ c.church }}</span>{% endif %}
+          {% if c.district %}<span>{{ c.district }}</span>{% endif %}
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+    {% endif %}
+
+    <div style="margin-top:28px;text-align:center;">
+      <button type="submit" id="vote-submit-btn"
+              class="btn btn-lg {% if election.vote_type == 'single' %}btn-outline{% else %}btn-gold{% endif %}"
+              {% if election.vote_type == 'single' %}disabled{% endif %}>
+        <i class="bi bi-check2-square"></i> Confirmar Voto
+      </button>
+      <p style="font-size:12px;color:var(--text-2);margin-top:8px;">
+        <i class="bi bi-shield-lock"></i> Voto registrado com segurança e sigilo
+      </p>
+    </div>
+  </form>
+</div>
+
+<!-- Modal de confirmação (voto único) -->
+<div class="modal-overlay" id="vote-confirm-modal">
+  <div class="modal-box">
+    <div class="modal-icon">🙏</div>
+    <div class="modal-title">Confirmar seu Voto</div>
+    <div class="modal-text">
+      Você está votando em:<br>
+      <strong id="confirm-candidate-name" style="font-size:18px;color:var(--navy);display:block;margin-top:8px;"></strong><br>
+      Esta ação <strong>não pode ser desfeita</strong>. Que Deus guie sua escolha!
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-outline" onclick="cancelVote()">Cancelar</button>
+      <button class="btn btn-gold btn-lg" onclick="confirmVote()">
+        <i class="bi bi-check-circle-fill"></i> Confirmar
+      </button>
+    </div>
+  </div>
+</div>
+{% endblock %}
+{% block extra_scripts %}
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+  {% if election.vote_type == 'multiple' %}
+  updateMultipleSubmit();
+  document.querySelectorAll('.candidate-card[data-mode="multiple"]').forEach(card => {
+    card.addEventListener('click', () => {
+      const cb  = card.querySelector('input[type="checkbox"]');
+      if (!cb) return;
+      const maxC    = parseInt(document.getElementById('max-choices')?.value || '99');
+      const already = document.querySelectorAll('.candidate-card[data-mode="multiple"].selected').length;
+      if (!card.classList.contains('selected') && already >= maxC) return;
+      cb.checked = !cb.checked;
+      card.classList.toggle('selected', cb.checked);
+      updateMultipleSubmit();
+      saveDraft();
+    });
+  });
+  {% endif %}
+  {% if election.vote_type == 'ranking' %}
+  const btn = document.getElementById('vote-submit-btn');
+  if (btn) { btn.disabled = false; btn.classList.add('btn-gold'); btn.classList.remove('btn-outline'); }
+  {% endif %}
+});
+</script>
+{% endblock %}

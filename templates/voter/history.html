@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% block title %}Meu Histórico{% endblock %}
+{% block page_title %}Meu Histórico de Votos{% endblock %}
+{% block content %}
+<div class="card">
+  <div class="card-header">
+    <div class="card-title"><i class="bi bi-clock-history text-gold"></i> Minha Participação</div>
+    <span style="font-size:13px;color:var(--text-2);">{{ votes|length }} registro(s)</span>
+  </div>
+  {% if votes %}
+  <div class="table-wrapper">
+    <table>
+      <thead><tr><th>Eleição</th><th>Cargo</th><th>Candidato(s)</th><th>Data/Hora</th><th></th></tr></thead>
+      <tbody>
+      {% set seen = [] %}
+      {% for vote in votes %}
+      {% if vote.election_id not in seen %}
+      {% set _ = seen.append(vote.election_id) %}
+      <tr>
+        <td><strong>{{ vote.election.title }}</strong></td>
+        <td>{{ vote.election.position }}</td>
+        <td>
+          <div style="display:flex;align-items:center;gap:6px;">
+            {% if vote.candidate.photo_path %}<img src="{{ url_for('uploaded_file', filename=vote.candidate.photo_path) }}" style="width:28px;height:28px;border-radius:50%;object-fit:cover;" alt="">{% endif %}
+            {{ vote.candidate.name }}
+            {# Show other candidates if multiple vote #}
+            {% set others = votes | selectattr('election_id','eq',vote.election_id) | list %}
+            {% if others|length > 1 %}<span style="font-size:11px;color:var(--text-2);">+{{ others|length - 1 }} mais</span>{% endif %}
+          </div>
+        </td>
+        <td style="font-size:12px;color:var(--text-2);">{{ vote.voted_at.strftime('%d/%m/%Y %H:%M') }}</td>
+        <td>
+          {% if vote.election.results_public %}
+          <a href="{{ url_for('voter.results', eid=vote.election_id) }}" class="btn btn-outline btn-sm"><i class="bi bi-bar-chart-fill"></i></a>
+          {% endif %}
+        </td>
+      </tr>
+      {% endif %}
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="empty-state">
+    <div class="empty-state-icon"><i class="bi bi-inbox"></i></div>
+    <h3>Nenhum voto registrado</h3>
+    <p>Sua participação nas eleições aparecerá aqui.</p>
+    <a href="{{ url_for('voter.dashboard') }}" class="btn btn-gold mt-2"><i class="bi bi-ballot-fill"></i> Ver Eleições Ativas</a>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

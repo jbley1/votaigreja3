@@ -1,0 +1,11 @@
+venv/
+__pycache__/
+*.pyc
+*.pyo
+.env
+.secret_key
+db_config.json
+votacao.db
+uploads/
+logs/
+*.log

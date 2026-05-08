@@ -1,0 +1,76 @@
+{% extends "base.html" %}
+{% block title %}Criar Conta{% endblock %}
+{% block auth_content %}
+<div class="auth-page">
+  <div class="auth-bg-pattern"></div>
+  <div class="auth-card" style="max-width:520px;">
+    <div class="auth-logo">
+      <div class="auth-logo-icon"><i class="bi bi-person-plus-fill"></i></div>
+      <h1>VotaIgreja</h1>
+      <p>Criar minha conta de eleitor</p>
+    </div>
+
+    {% if invite.label %}
+    <div class="alert alert-info" style="margin-bottom:20px;">
+      <i class="bi bi-envelope-open-fill"></i>
+      <span>Convite: <strong>{{ invite.label }}</strong></span>
+    </div>
+    {% endif %}
+
+    <div class="alert alert-warning" style="margin-bottom:20px;font-size:13px;">
+      <i class="bi bi-exclamation-triangle-fill"></i>
+      <span>Seu <strong>CPF</strong> será usado como login. Use apenas números.</span>
+    </div>
+
+    <form method="POST">
+      <div class="form-group">
+        <label class="form-label">Nome completo <span class="required">*</span></label>
+        <input type="text" name="full_name" class="form-control"
+               placeholder="Seu nome como no documento" required autofocus>
+      </div>
+      <div class="form-group">
+        <label class="form-label">CPF <span class="required">*</span></label>
+        <input type="text" name="cpf" class="form-control"
+               placeholder="999.999.999-99"
+               maxlength="14"
+               oninput="this.value=this.value.replace(/[^0-9.\\-]/g,'')"
+               required>
+        <div class="form-hint">Será seu login no sistema.</div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">E-mail</label>
+        <input type="email" name="email" class="form-control" placeholder="opcional">
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label class="form-label">Igreja / Congregação</label>
+          <input type="text" name="church" class="form-control">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Cidade / Local</label>
+          <input type="text" name="location" class="form-control">
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label class="form-label">Senha <span class="required">*</span></label>
+          <input type="password" name="password" class="form-control"
+                 placeholder="mínimo 6 caracteres" required>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Confirmar senha <span class="required">*</span></label>
+          <input type="password" name="confirm_password" class="form-control" required>
+        </div>
+      </div>
+      <button type="submit" class="btn btn-gold btn-block btn-lg mt-2">
+        <i class="bi bi-person-check-fill"></i> Criar minha conta
+      </button>
+    </form>
+    <p style="text-align:center;margin-top:16px;font-size:13px;">
+      <a href="{{ url_for('auth.login') }}" style="color:var(--gold);font-weight:700;">
+        ← Voltar ao login
+      </a>
+    </p>
+  </div>
+</div>
+{% endblock %}

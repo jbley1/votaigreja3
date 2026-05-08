@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="pt-BR" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{{ election.title }} — Telão VotaIgreja</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Libre+Baskerville:wght@400;700&family=Nunito:wght@400;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/main.css') }}">
+  <style>
+    body { background: #0a0e1a; }
+    .telao-page { padding: clamp(20px,4vw,60px); }
+  </style>
+</head>
+<body>
+<div class="telao-page">
+  <div class="telao-header">
+    <div class="telao-title">{{ election.title }}</div>
+    <div class="telao-subtitle">{{ election.position }}{% if election.location %} · {{ election.location }}{% endif %}</div>
+    <div style="margin-top:12px;">
+      <span class="telao-total-badge">
+        <span class="telao-live-dot"></span>
+        <span id="total-votes-count">{{ total }}</span> participante(s)
+      </span>
+    </div>
+  </div>
+
+  {% if election.is_paused %}
+  <div style="text-align:center;margin:40px 0;background:rgba(230,126,34,.2);border:1px solid rgba(230,126,34,.4);border-radius:16px;padding:32px;">
+    <div style="font-size:48px;margin-bottom:12px;">⏸️</div>
+    <div style="font-family:'Libre Baskerville',serif;font-size:28px;color:#f39c12;font-weight:700;">Votação Temporariamente Pausada</div>
+    {% if election.pause_reason %}<div style="color:rgba(255,255,255,.6);margin-top:8px;">{{ election.pause_reason }}</div>{% endif %}
+  </div>
+  {% endif %}
+
+  <div class="telao-ranking" id="ranking-container">
+    {% set t = total %}
+    {% for candidate in ranking %}
+    {% set rank = loop.index %}
+    {% set pct = (candidate._vote_count / t * 100)|round(1) if t > 0 else 0 %}
+    <div class="telao-item {% if rank==1 %}rank-1{% endif %}" data-rank-index="{{ loop.index0 }}">
+      <div class="telao-rank">{% if rank==1 %}👑{% elif rank==2 %}🥈{% elif rank==3 %}🥉{% else %}{{ rank }}{% endif %}</div>
+      <div class="telao-photo">
+        {% if candidate.photo_path %}<img src="{{ url_for('uploaded_file', filename=candidate.photo_path) }}" alt="">
+        {% else %}<i class="bi bi-person" style="font-size:28px;color:rgba(255,255,255,.3);"></i>{% endif %}
+      </div>
+      <div class="telao-info">
+        <div class="telao-name">{{ candidate.name }}</div>
+        {% if candidate.church or candidate.district %}
+        <div class="telao-church">{{ candidate.church or '' }}{% if candidate.church and candidate.district %} · {% endif %}{{ candidate.district or '' }}</div>
+        {% endif %}
+        <div class="telao-votes" id="votes-{{ loop.index0 }}">{{ candidate._vote_count }} {{ 'voto' if candidate._vote_count==1 else 'votos' }}</div>
+      </div>
+      <div class="telao-bar-wrap">
+        <div class="telao-bar"><div class="telao-bar-fill" id="bar-{{ loop.index0 }}" style="width:{{ pct }}%"></div></div>
+        <div class="telao-pct" id="pct-{{ loop.index0 }}">{{ pct }}%</div>
+      </div>
+    </div>
+    {% else %}
+    <div style="text-align:center;color:rgba(255,255,255,.4);font-size:20px;padding:60px;">Nenhum candidato cadastrado.</div>
+    {% endfor %}
+  </div>
+
+  <div class="telao-footer">
+    <span class="telao-live-dot"></span> Atualização automática · VotaIgreja · {{ now.strftime('%d/%m/%Y %H:%M') }}
+    {% if not public_mode %} · <a href="{{ url_for('admin.election_detail', eid=election.id) }}" style="color:rgba(255,255,255,.4);">← Voltar</a>{% endif %}
+  </div>
+</div>
+<script>
+  // Auto-refresh a cada 15s
+  function refresh() {
+    fetch('/telao/dados/{{ election.id }}').then(r=>r.json()).then(data=>{
+      document.querySelectorAll('[data-rank-index]').forEach(el=>{
+        const i=parseInt(el.dataset.rankIndex), item=data.ranking[i];
+        if(!item)return;
+        const bar=el.querySelector('.telao-bar-fill'), pct=el.querySelector('.telao-pct'), votes=el.querySelector('.telao-votes');
+        if(bar)bar.style.width=item.pct+'%';
+        if(pct)pct.textContent=item.pct+'%';
+        if(votes)votes.textContent=item.votes+(item.votes===1?' voto':' votos');
+      });
+      const tc=document.getElementById('total-votes-count');
+      if(tc)tc.textContent=data.total;
+    }).catch(()=>{});
+  }
+  setInterval(refresh, 15000);
+</script>
+</body></html>
