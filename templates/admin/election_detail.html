@@ -97,6 +97,18 @@
     <a href="{{ url_for('telao.public', eid=election.id) }}" class="btn btn-outline btn-sm" target="_blank">
       <i class="bi bi-globe2" style="color:var(--gold)"></i> Link Público
     </a>
+    {% if current_user.is_operator %}
+    <form method="POST" action="{{ url_for('admin.toggle_results_public', eid=election.id) }}" style="display:inline;">
+      <button type="submit" class="btn btn-sm {% if election.results_public %}btn-warning{% else %}btn-outline{% endif %}"
+              title="{% if election.results_public %}Ocultar contagem no telão e para eleitores{% else %}Mostrar contagem de votos no telão{% endif %}">
+        {% if election.results_public %}
+          <i class="bi bi-eye-slash-fill"></i> Ocultar votos no telão
+        {% else %}
+          <i class="bi bi-eye-fill"></i> Mostrar votos no telão
+        {% endif %}
+      </button>
+    </form>
+    {% endif %}
   </div>
   {% endif %}
 </div>

@@ -11,6 +11,11 @@
   <style>
     body { background: #0a0e1a; }
     .telao-page { padding: clamp(20px,4vw,60px); }
+    .votes-hidden { font-style:italic; color:rgba(255,255,255,.25); font-size:14px; }
+    .winner-badge {
+      display:inline-block; background:rgba(212,175,55,.25); color:#f0c040;
+      font-size:12px; font-weight:700; padding:2px 8px; border-radius:20px; margin-left:8px; vertical-align:middle;
+    }
   </style>
 </head>
 <body>
@@ -23,6 +28,11 @@
         <span class="telao-live-dot"></span>
         <span id="total-votes-count">{{ total }}</span> participante(s)
       </span>
+      {% if not show_votes %}
+      <span style="margin-left:12px;font-size:13px;color:rgba(255,255,255,.35);font-style:italic;">
+        ⏳ Contagem oculta — aguardando encerramento
+      </span>
+      {% endif %}
     </div>
   </div>
 
@@ -38,7 +48,8 @@
     {% set t = total %}
     {% for candidate in ranking %}
     {% set rank = loop.index %}
-    {% set pct = (candidate._vote_count / t * 100)|round(1) if t > 0 else 0 %}
+    {% set is_winner = (election.computed_status == 'finished') and (rank <= election.num_winners) %}
+    {% set pct = (candidate._vote_count / t * 100)|round(1) if (t > 0 and show_votes) else 0 %}
     <div class="telao-item {% if rank==1 %}rank-1{% endif %}" data-rank-index="{{ loop.index0 }}">
       <div class="telao-rank">{% if rank==1 %}👑{% elif rank==2 %}🥈{% elif rank==3 %}🥉{% else %}{{ rank }}{% endif %}</div>
       <div class="telao-photo">
@@ -46,15 +57,24 @@
         {% else %}<i class="bi bi-person" style="font-size:28px;color:rgba(255,255,255,.3);"></i>{% endif %}
       </div>
       <div class="telao-info">
-        <div class="telao-name">{{ candidate.name }}</div>
+        <div class="telao-name">
+          {{ candidate.name }}
+          {% if is_winner %}
+            <span class="winner-badge">{% if rank == 1 %}Eleito(a){% else %}{{ rank }}º Eleito(a){% endif %}</span>
+          {% endif %}
+        </div>
         {% if candidate.church or candidate.district %}
         <div class="telao-church">{{ candidate.church or '' }}{% if candidate.church and candidate.district %} · {% endif %}{{ candidate.district or '' }}</div>
         {% endif %}
+        {% if show_votes %}
         <div class="telao-votes" id="votes-{{ loop.index0 }}">{{ candidate._vote_count }} {{ 'voto' if candidate._vote_count==1 else 'votos' }}</div>
+        {% else %}
+        <div class="telao-votes votes-hidden" id="votes-{{ loop.index0 }}">— votos</div>
+        {% endif %}
       </div>
       <div class="telao-bar-wrap">
         <div class="telao-bar"><div class="telao-bar-fill" id="bar-{{ loop.index0 }}" style="width:{{ pct }}%"></div></div>
-        <div class="telao-pct" id="pct-{{ loop.index0 }}">{{ pct }}%</div>
+        <div class="telao-pct" id="pct-{{ loop.index0 }}">{% if show_votes %}{{ pct }}%{% else %}—{% endif %}</div>
       </div>
     </div>
     {% else %}
@@ -63,17 +83,20 @@
   </div>
 
   <div class="telao-footer">
-    <span class="telao-live-dot"></span> Atualização automática · VotaIgreja · {{ now.strftime('%d/%m/%Y %H:%M') }}
+    {% if show_votes %}<span class="telao-live-dot"></span> Atualização automática · {% endif %}
+    VotaIgreja · {{ now.strftime('%d/%m/%Y %H:%M') }}
     {% if not public_mode %} · <a href="{{ url_for('admin.election_detail', eid=election.id) }}" style="color:rgba(255,255,255,.4);">← Voltar</a>{% endif %}
   </div>
 </div>
+
+{% if show_votes %}
 <script>
-  // Auto-refresh a cada 15s
   function refresh() {
     fetch('/telao/dados/{{ election.id }}').then(r=>r.json()).then(data=>{
+      if (!data.show_votes) { location.reload(); return; }
       document.querySelectorAll('[data-rank-index]').forEach(el=>{
         const i=parseInt(el.dataset.rankIndex), item=data.ranking[i];
-        if(!item)return;
+        if(!item || item.votes===null) return;
         const bar=el.querySelector('.telao-bar-fill'), pct=el.querySelector('.telao-pct'), votes=el.querySelector('.telao-votes');
         if(bar)bar.style.width=item.pct+'%';
         if(pct)pct.textContent=item.pct+'%';
@@ -85,4 +108,5 @@
   }
   setInterval(refresh, 15000);
 </script>
+{% endif %}
 </body></html>

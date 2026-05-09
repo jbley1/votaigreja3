@@ -207,10 +207,23 @@ function onVoteTypeChange(val) {
   const winnersDiv = document.getElementById('num-winners-group');
   if (maxDiv) maxDiv.style.display = val === 'single' ? 'none' : 'block';
   if (winnersDiv) winnersDiv.style.display = val === 'ranking' ? 'block' : 'none';
+  // Para ranking: sincroniza num_winners com max_choices por padrão
+  if (val === 'ranking') {
+    const maxInput     = document.getElementById('max-choices-input');
+    const winnersInput = document.getElementById('num-winners-input');
+    if (maxInput && winnersInput) {
+      winnersInput.value = maxInput.value || 1;
+    }
+  }
 }
 
 function onMaxChoicesChange(val) {
-  // sem restrição de max no frontend — backend valida num_winners <= max_choices
+  // Se tipo for ranking, mantém num_winners sincronizado com max_choices
+  const voteTypeEl = document.querySelector('select[name="vote_type"]');
+  if (voteTypeEl && voteTypeEl.value === 'ranking') {
+    const winnersInput = document.getElementById('num-winners-input');
+    if (winnersInput) winnersInput.value = val;
+  }
 }
 
 // ── DB TYPE TABS ────────────────────────────────────────

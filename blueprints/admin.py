@@ -314,6 +314,22 @@ def finish_election(eid):
     return redirect(url_for('admin.election_detail', eid=eid))
 
 
+@admin_bp.route('/eleicoes/<int:eid>/toggle-votos', methods=['POST'])
+@operator_required
+def toggle_results_public(eid):
+    """Liga/desliga a exibição de votos em tempo real no telão e para eleitores."""
+    e = db.session.get(Election, eid)
+    if e:
+        e.results_public = not e.results_public
+        db.session.commit()
+        AuditLog.log('election_toggle_results_public', 'election', eid,
+                     {'results_public': e.results_public})
+        db.session.commit()
+        status = 'visível' if e.results_public else 'oculta'
+        flash(f'Contagem de votos agora está {status} no telão.', 'success')
+    return redirect(url_for('admin.election_detail', eid=eid))
+
+
 @admin_bp.route('/eleicoes/<int:eid>/excluir', methods=['POST'])
 @operator_required
 def delete_election(eid):
