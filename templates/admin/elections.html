@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% block title %}Eleições{% endblock %}
+{% block page_title %}Eleições{% endblock %}
+{% block topbar_actions %}<a href="{{ url_for('admin.create_election') }}" class="btn btn-gold btn-sm"><i class="bi bi-plus-circle-fill"></i> Nova Eleição</a>{% endblock %}
+{% block content %}
+<div class="filter-bar">
+  <div><label>Status</label>
+  <select class="form-control" onchange="location.href='?status='+this.value">
+    <option value="" {% if not status_filter %}selected{% endif %}>Todos</option>
+    <option value="active"   {% if status_filter=='active'   %}selected{% endif %}>Ativas</option>
+    <option value="paused"   {% if status_filter=='paused'   %}selected{% endif %}>Pausadas</option>
+    <option value="pending"  {% if status_filter=='pending'  %}selected{% endif %}>Pendentes</option>
+    <option value="finished" {% if status_filter=='finished' %}selected{% endif %}>Encerradas</option>
+  </select></div>
+</div>
+{% if elections %}
+<div class="elections-grid">
+{% for e in elections %}
+<div class="election-card">
+  <div class="election-card-cover">
+    {% if e.cover_image %}<img src="{{ url_for('uploaded_file', filename=e.cover_image) }}" alt="">
+    {% else %}<div class="election-card-cover-placeholder"><i class="bi bi-award"></i></div>{% endif %}
+    <span class="election-status-badge status-{{ 'paused' if e.is_paused else e.computed_status }}">{{ 'II Pausada' if e.is_paused else {'active':'● Ativa','pending':'◌ Pendente','finished':'✓ Encerrada'}.get(e.computed_status,'') }}</span>
+  </div>
+  <div class="election-card-body">
+    <div class="election-card-position">{{ e.position }}</div>
+    <div class="election-card-title">{{ e.title }}</div>
+    <div class="election-card-meta">
+      {% if e.location %}<span><i class="bi bi-geo-alt"></i> {{ e.location }}</span>{% endif %}
+      <span><i class="bi bi-calendar3"></i> {{ e.start_date.strftime('%d/%m/%Y %H:%M') }} → {{ e.end_date.strftime('%d/%m/%Y %H:%M') }}</span>
+      <span><i class="bi bi-people"></i> {{ e.candidates.count() }} cand. · {{ e.total_votes }} votos</span>
+      <span><i class="bi bi-list-check"></i> Tipo: {{ {'single':'Voto único','multiple':'Múltipla escolha','ranking':'Ranking'}.get(e.vote_type,'—') }}</span>
+    </div>
+  </div>
+  <div class="election-card-footer">
+    <a href="{{ url_for('admin.election_detail', eid=e.id) }}" class="btn btn-primary btn-sm"><i class="bi bi-eye"></i> Detalhes</a>
+    <div class="gap-1 d-flex">
+      <a href="{{ url_for('admin.edit_election', eid=e.id) }}" class="btn btn-outline btn-sm btn-icon" title="Editar"><i class="bi bi-pencil"></i></a>
+      <a href="{{ url_for('telao.show', eid=e.id) }}" class="btn btn-outline btn-sm btn-icon" title="Telão" target="_blank"><i class="bi bi-display"></i></a>
+      <form id="del-{{ e.id }}" method="POST" action="{{ url_for('admin.delete_election', eid=e.id) }}"></form>
+      <button type="button" class="btn btn-outline btn-sm btn-icon" onclick="confirmDelete('Excluir {{ e.title }}?','del-{{ e.id }}')"><i class="bi bi-trash text-navy" style="color:var(--red)"></i></button>
+    </div>
+  </div>
+</div>
+{% endfor %}
+</div>
+{% else %}
+<div class="empty-state" style="background:var(--surface);border-radius:var(--radius);border:1px solid var(--border);padding:60px;">
+  <div class="empty-state-icon"><i class="bi bi-ballot"></i></div><h3>Nenhuma eleição encontrada</h3>
+  <a href="{{ url_for('admin.create_election') }}" class="btn btn-gold mt-2"><i class="bi bi-plus-circle-fill"></i> Criar Eleição</a>
+</div>
+{% endif %}
+{% endblock %}

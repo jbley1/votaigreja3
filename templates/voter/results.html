@@ -1,0 +1,125 @@
+{% extends "base.html" %}
+{% block title %}Resultado — {{ election.title }}{% endblock %}
+{% block page_title %}Resultado{% endblock %}
+{% block content %}
+<div style="max-width:800px;">
+  <a href="{{ url_for('voter.dashboard') }}" class="btn btn-outline btn-sm mb-3">
+    <i class="bi bi-arrow-left"></i> Voltar
+  </a>
+
+  <!-- Header -->
+  <div class="card mb-3">
+    <div class="results-card-header">
+      <div>
+        <div style="font-size:11px;font-weight:700;text-transform:uppercase;color:var(--gold);margin-bottom:4px;">
+          {{ election.position }}
+        </div>
+        <h2 style="font-family:var(--font-d);font-size:18px;color:var(--navy);">{{ election.title }}</h2>
+        <div style="font-size:13px;color:var(--text-2);margin-top:4px;display:flex;gap:10px;flex-wrap:wrap;">
+          <span class="badge badge-{{ 'paused' if election.is_paused else election.computed_status }}">
+            {{ 'II Pausada' if election.is_paused else {'active':'● Ativa','pending':'◌ Pendente','finished':'✓ Encerrada'}.get(election.computed_status,'—') }}
+          </span>
+          <span><strong id="total-votes-count">{{ total }}</strong> participante(s)</span>
+        </div>
+      </div>
+      {% if user_vote %}
+      <div style="background:var(--green-l);padding:10px 18px;border-radius:var(--radius-sm);text-align:center;flex-shrink:0;">
+        <div style="font-size:22px;">✅</div>
+        <div style="font-size:12px;font-weight:700;color:var(--green);">Você participou</div>
+      </div>
+      {% endif %}
+    </div>
+  </div>
+
+  {% if total > 0 %}
+    {% if election.computed_status == 'finished' %}
+    <!-- Winners banner -->
+    {% set winners = ranking[:election.num_winners] %}
+    {% if winners|length == 1 %}
+    <div style="background:linear-gradient(135deg,var(--navy),var(--navy-l));border-radius:var(--radius);padding:24px;margin-bottom:20px;text-align:center;color:white;">
+      <div style="font-size:40px;margin-bottom:8px;">👑</div>
+      <div style="font-family:var(--font-d);font-size:22px;font-weight:700;margin-bottom:4px;">{{ winners[0].name }}</div>
+      {% if winners[0].church %}<div style="color:var(--gold-l);font-size:14px;">{{ winners[0].church }}{% if winners[0].district %} · {{ winners[0].district }}{% endif %}</div>{% endif %}
+      <div style="color:var(--gold-l);font-size:13px;margin-top:4px;">Eleito(a) com {{ winners[0]._vote_count }} voto(s)</div>
+    </div>
+    {% else %}
+    <div style="background:linear-gradient(135deg,var(--navy),var(--navy-l));border-radius:var(--radius);padding:24px;margin-bottom:20px;color:white;">
+      <div style="text-align:center;margin-bottom:16px;">
+        <div style="font-size:32px;">🏆</div>
+        <div style="font-family:var(--font-d);font-size:16px;font-weight:700;color:var(--gold-l);">{{ winners|length }} Eleito(s)</div>
+      </div>
+      <div style="display:flex;flex-wrap:wrap;gap:12px;justify-content:center;">
+        {% for w in winners %}
+        <div style="background:rgba(255,255,255,0.1);border-radius:8px;padding:14px 20px;text-align:center;min-width:140px;">
+          <div style="font-size:22px;margin-bottom:4px;">{% if loop.index == 1 %}👑{% elif loop.index == 2 %}🥈{% elif loop.index == 3 %}🥉{% else %}{{ loop.index }}º{% endif %}</div>
+          <div style="font-weight:700;font-size:15px;">{{ w.name }}</div>
+          {% if w.church %}<div style="color:var(--gold-l);font-size:12px;">{{ w.church }}</div>{% endif %}
+          <div style="color:var(--gold-l);font-size:12px;margin-top:4px;">{{ w._vote_count }} voto(s)</div>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+    {% endif %}
+    {% endif %}
+
+    <div class="card">
+      <div class="card-header">
+        <div class="card-title"><i class="bi bi-bar-chart-fill text-gold"></i> Ranking</div>
+        {% if election.is_active and not election.is_paused and election.results_public %}
+        <button class="btn btn-outline btn-sm" onclick="refreshResults({{ election.id }})">
+          <i class="bi bi-arrow-clockwise"></i> Atualizar
+        </button>
+        {% endif %}
+      </div>
+      <div class="card-body" id="ranking-container">
+        <div class="ranking-list">
+        {% for c in ranking %}
+        {% set rank = loop.index %}
+        {% set is_winner = (election.computed_status == 'finished') and (rank <= election.num_winners) %}
+        {% set pct  = (c._vote_count / total * 100)|round(1) if total > 0 else 0 %}
+        <div class="ranking-item {% if rank<=3 %}rank-{{ rank }}{% endif %}" data-rank-index="{{ loop.index0 }}">
+          <div class="rank-number {% if rank>3 %}default{% endif %}">{{ rank }}</div>
+          <div class="rank-photo">
+            {% if c.photo_path %}
+              <img src="{{ url_for('uploaded_file', filename=c.photo_path) }}" alt="">
+            {% else %}<i class="bi bi-person"></i>{% endif %}
+          </div>
+          <div class="rank-info">
+            <div class="rank-name">
+              {{ c.name }}
+              {% if is_winner %}
+                {% if rank == 1 %}👑{% elif rank == 2 %}🥈{% elif rank == 3 %}🥉{% else %}<span style="font-size:12px;background:var(--gold-pale);color:var(--gold);padding:1px 6px;border-radius:4px;margin-left:4px;">{{ rank }}º eleito</span>{% endif %}
+              {% endif %}
+            </div>
+            {% if c.church or c.district %}
+            <div class="rank-sub">{{ c.church or '' }}{% if c.church and c.district %} · {% endif %}{{ c.district or '' }}</div>
+            {% endif %}
+            <div class="rank-votes" id="votes-{{ loop.index0 }}">
+              {{ c._vote_count }} {{ 'voto' if c._vote_count==1 else 'votos' }}
+            </div>
+          </div>
+          <div class="rank-bar-wrap">
+            <div class="rank-bar">
+              <div class="rank-bar-fill" id="bar-{{ loop.index0 }}" style="width:{{ pct }}%"></div>
+            </div>
+            <div class="rank-pct" id="pct-{{ loop.index0 }}">{{ pct }}%</div>
+          </div>
+        </div>
+        {% endfor %}
+        </div>
+      </div>
+    </div>
+  {% else %}
+  <div class="empty-state" style="background:var(--surface);border-radius:var(--radius);border:1px solid var(--border);">
+    <div class="empty-state-icon"><i class="bi bi-hourglass"></i></div>
+    <h3>Aguardando votos</h3>
+    <p>Os resultados aparecerão aqui conforme os votos forem registrados.</p>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}
+{% block extra_scripts %}
+{% if election.is_active and not election.is_paused and election.results_public and total > 0 %}
+<script>setInterval(() => refreshResults({{ election.id }}), 30000);</script>
+{% endif %}
+{% endblock %}

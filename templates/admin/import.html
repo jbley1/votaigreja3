@@ -1,0 +1,166 @@
+{% extends "base.html" %}
+{% block title %}Importar Dados{% endblock %}
+{% block page_title %}Importar de Planilha{% endblock %}
+{% block content %}
+<div style="max-width:720px;">
+  <div class="card mb-3">
+    <div class="card-header"><div class="card-title"><i class="bi bi-cloud-upload-fill text-gold"></i> Importar de Excel</div></div>
+    <div class="card-body">
+      <form method="POST" enctype="multipart/form-data">
+        <div class="form-group">
+          <label class="form-label">Tipo de Importação <span class="required">*</span></label>
+          <select name="import_type" id="import-type-select" class="form-control" onchange="toggleImportFields()">
+            <option value="">— Selecione —</option>
+            <option value="people">🧩 Importar Pessoas (classificação automática)</option>
+            <option value="users">👥 Apenas Membros / Eleitores</option>
+            <option value="candidates">🏆 Apenas Candidatos para Eleição</option>
+          </select>
+        </div>
+
+        {# Descrição dinâmica do tipo selecionado #}
+        <div id="type-hint" style="display:none;" class="alert alert-info mb-3" style="font-size:12px;"></div>
+
+        {# Seletor de eleição — aparece em 'people' (opcional) e 'candidates' (obrigatório) #}
+        <div id="election-field" style="display:none;">
+          <div class="form-group">
+            <label class="form-label" id="election-field-label">Eleição de Destino</label>
+            <select name="election_id" id="election-select" class="form-control">
+              <option value="">— Nenhuma (só membros) —</option>
+              {% for e in elections %}
+              <option value="{{ e.id }}">{{ e.title }} ({{ e.position }})</option>
+              {% endfor %}
+            </select>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label">Arquivo Excel (.xlsx) <span class="required">*</span></label>
+          <div class="photo-upload" style="border-radius:var(--radius-sm);">
+            <input type="file" name="file" accept=".xlsx,.xls" required>
+            <div class="photo-upload-icon"><i class="bi bi-file-earmark-spreadsheet"></i></div>
+            <p>Clique ou arraste o arquivo Excel</p>
+          </div>
+        </div>
+        <button type="submit" class="btn btn-gold btn-block"><i class="bi bi-cloud-arrow-up-fill"></i> Importar</button>
+      </form>
+    </div>
+  </div>
+
+  {# ── Cartões de formato ── #}
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;" id="format-cards">
+
+    {# Cartão "Pessoas" — padrão visível #}
+    <div class="card format-card" id="card-people">
+      <div class="card-header"><div class="card-title" style="font-size:14px;"><i class="bi bi-puzzle-fill text-gold"></i> Formato: Importar Pessoas</div></div>
+      <div class="card-body" style="font-size:12px;">
+        <div style="margin-bottom:8px;font-weight:700;color:var(--navy);">Uma única planilha — o sistema classifica automaticamente:</div>
+        <div style="display:flex;flex-direction:column;gap:5px;">
+          <div><span class="badge badge-active" style="font-size:10px;">obr.</span> <code>nome</code> — nome completo</div>
+          <div><span class="badge badge-finished" style="font-size:10px;">opc.</span> <code>cpf</code> — se presente → cria eleitor</div>
+          <div><span class="badge badge-finished" style="font-size:10px;">opc.</span> <code>senha</code> — padrão: <strong>Mudar@123</strong></div>
+          <div><span class="badge badge-finished" style="font-size:10px;">opc.</span> <code>email</code></div>
+          <div><span class="badge badge-finished" style="font-size:10px;">opc.</span> <code>igreja</code></div>
+          <div><span class="badge badge-finished" style="font-size:10px;">opc.</span> <code>distrito</code></div>
+          <div><span class="badge badge-finished" style="font-size:10px;">opc.</span> <code>local</code></div>
+          <div><span class="badge badge-finished" style="font-size:10px;">opc.</span> <code>descricao</code> · <code>idade</code></div>
+        </div>
+        <div class="alert alert-info mt-2" style="font-size:11px;padding:8px 12px;">
+          <i class="bi bi-info-circle-fill"></i>
+          Se uma eleição for selecionada, <strong>cada linha também vira candidato</strong>.
+          A foto do perfil do membro é copiada automaticamente para o candidato.
+        </div>
+      </div>
+    </div>
+
+    {# Cartão "Apenas Membros" #}
+    <div class="card format-card" id="card-users" style="display:none;">
+      <div class="card-header"><div class="card-title" style="font-size:14px;"><i class="bi bi-people-fill"></i> Formato: Membros</div></div>
+      <div class="card-body" style="font-size:12px;">
+        <div style="margin-bottom:8px;font-weight:700;color:var(--gold);">Para eleitores (CPF como login):</div>
+        <div style="display:flex;flex-direction:column;gap:5px;">
+          <div><span class="badge badge-active" style="font-size:10px;">obr.</span> <code>cpf</code></div>
+          <div><span class="badge badge-active" style="font-size:10px;">obr.</span> <code>nome</code></div>
+          <div><span class="badge badge-finished" style="font-size:10px;">opc.</span> <code>senha</code> — padrão: <strong>Mudar@123</strong></div>
+          <div><span class="badge badge-finished" style="font-size:10px;">opc.</span> <code>email</code></div>
+          <div><span class="badge badge-finished" style="font-size:10px;">opc.</span> <code>igreja</code> · <code>distrito</code> · <code>local</code></div>
+        </div>
+        <div class="alert alert-info mt-2" style="font-size:11px;padding:8px 12px;">
+          <i class="bi bi-info-circle-fill"></i> CPF pode ter formatação (999.999.999-99) — normalizado automaticamente.
+        </div>
+      </div>
+    </div>
+
+    {# Cartão "Apenas Candidatos" #}
+    <div class="card format-card" id="card-candidates" style="display:none;">
+      <div class="card-header"><div class="card-title" style="font-size:14px;"><i class="bi bi-trophy-fill"></i> Formato: Candidatos</div></div>
+      <div class="card-body" style="font-size:12px;">
+        <div style="display:flex;flex-direction:column;gap:5px;">
+          <div><span class="badge badge-active" style="font-size:10px;">obr.</span> <code>nome</code></div>
+          <div><span class="badge badge-finished" style="font-size:10px;">opc.</span> <code>descricao</code></div>
+          <div><span class="badge badge-finished" style="font-size:10px;">opc.</span> <code>igreja</code> · <code>distrito</code> · <code>idade</code></div>
+        </div>
+        <div class="alert alert-info mt-2" style="font-size:11px;padding:8px 12px;">
+          <i class="bi bi-info-circle-fill"></i> Fotos adicionadas manualmente após importação.
+        </div>
+      </div>
+    </div>
+
+  </div>{# /format-cards #}
+</div>
+
+<script>
+const hints = {
+  people:     'Planilha única para tudo: quem tiver CPF vira eleitor; se você selecionar uma eleição, todos também viram candidatos. O sistema faz a classificação automaticamente.',
+  users:      'Importa apenas membros votantes. CPF é obrigatório como credencial de login.',
+  candidates: 'Importa apenas candidatos para uma eleição específica. Selecione a eleição abaixo.',
+};
+
+function toggleImportFields() {
+  const val    = document.getElementById('import-type-select').value;
+  const hint   = document.getElementById('type-hint');
+  const ef     = document.getElementById('election-field');
+  const lbl    = document.getElementById('election-field-label');
+  const sel    = document.getElementById('election-select');
+  const cards  = document.querySelectorAll('.format-card');
+
+  // Hint
+  if (val && hints[val]) {
+    hint.textContent    = hints[val];
+    hint.style.display  = 'block';
+  } else {
+    hint.style.display  = 'none';
+  }
+
+  // Eleição
+  if (val === 'candidates') {
+    ef.style.display  = 'block';
+    lbl.innerHTML     = 'Eleição de Destino <span class="required">*</span>';
+    sel.required      = true;
+    // primeiro option como vazio obrigatório
+    sel.options[0].text  = '— Selecione a eleição —';
+    sel.options[0].value = '';
+  } else if (val === 'people') {
+    ef.style.display  = 'block';
+    lbl.innerHTML     = 'Eleição de Destino <span style="font-size:11px;color:var(--text-2);">(opcional — também cria candidatos)</span>';
+    sel.required      = false;
+    sel.options[0].text  = '— Nenhuma (só membros) —';
+    sel.options[0].value = '';
+  } else {
+    ef.style.display  = 'none';
+    sel.required      = false;
+  }
+
+  // Cards
+  cards.forEach(c => c.style.display = 'none');
+  if (val) {
+    const show = document.getElementById('card-' + val);
+    if (show) show.style.display = 'block';
+  } else {
+    document.getElementById('card-people').style.display = 'block';
+  }
+}
+
+// inicializa
+toggleImportFields();
+</script>
+{% endblock %}

@@ -1,0 +1,329 @@
+{% extends "base.html" %}
+{% block title %}Nova Eleição{% endblock %}
+{% block page_title %}Nova Eleição{% endblock %}
+{% block content %}
+<div style="max-width:800px;">
+  <a href="{{ url_for('admin.elections') }}" class="btn btn-outline btn-sm mb-3"><i class="bi bi-arrow-left"></i> Voltar</a>
+  <div class="card">
+    <div class="card-header"><div class="card-title"><i class="bi bi-plus-circle-fill text-gold"></i> Criar Nova Eleição</div></div>
+    <div class="card-body">
+      <form method="POST" enctype="multipart/form-data">
+
+        <h3 style="font-family:var(--font-d);font-size:15px;color:var(--navy);margin-bottom:14px;padding-bottom:8px;border-bottom:1px solid var(--border);">
+          <i class="bi bi-info-circle"></i> Informações Gerais
+        </h3>
+        <div class="form-group">
+          <label class="form-label">Título da Eleição <span class="required">*</span></label>
+          <input type="text" name="title" class="form-control" placeholder="Ex.: Eleição do Conselho de Diáconos 2025" required autofocus>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">Cargo / Posição <span class="required">*</span></label>
+            <input type="text" name="position" class="form-control" placeholder="Ex.: Diácono, Pastor, Presbítero" required>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Local / Congregação</label>
+            <input type="text" name="location" class="form-control" placeholder="Ex.: Sede Central">
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Descrição (opcional)</label>
+          <textarea name="description" class="form-control" rows="3" placeholder="Contexto, regras ou informações sobre esta eleição..."></textarea>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">Início <span class="required">*</span></label>
+            <input type="datetime-local" name="start_date" id="start_date" class="form-control" required>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Término <span class="required">*</span></label>
+            <input type="datetime-local" name="end_date" id="end_date" class="form-control" required>
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Imagem de Capa</label>
+          <div class="photo-upload">
+            <input type="file" name="cover_image" accept="image/*">
+            <div class="photo-preview"><img src="" alt=""></div>
+            <div class="photo-upload-icon"><i class="bi bi-image"></i></div>
+            <p>Clique ou arraste uma imagem</p>
+          </div>
+        </div>
+
+        <div class="divider"></div>
+        <h3 style="font-family:var(--font-d);font-size:15px;color:var(--navy);margin-bottom:14px;padding-bottom:8px;border-bottom:1px solid var(--border);">
+          <i class="bi bi-list-check"></i> Tipo de Votação
+        </h3>
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">Tipo <span class="required">*</span></label>
+            <select name="vote_type" class="form-control" onchange="onVoteTypeChange(this.value)">
+              <option value="single">Voto Único — escolhe 1 candidato</option>
+              <option value="multiple">Múltipla Escolha — escolhe até N</option>
+              <option value="ranking">Ranking — ordena os favoritos (1º, 2º, 3º…)</option>
+            </select>
+            <div class="form-hint">Para eleição de diácono comum, use "Voto Único".</div>
+          </div>
+          <div class="form-group" id="max-choices-group" style="display:none;">
+            <label class="form-label">Máximo de escolhas</label>
+            <input type="number" name="max_choices" id="max-choices-input" class="form-control" value="1" min="1" max="20" oninput="onMaxChoicesChange(this.value)">
+            <div class="form-hint">Quantos candidatos cada eleitor pode escolher/ranquear.</div>
+          </div>
+          <div class="form-group" id="num-winners-group" style="display:none;">
+            <label class="form-label">Quantidade de eleitos</label>
+            <input type="number" name="num_winners" id="num-winners-input" class="form-control" value="1" min="1">
+            <div class="form-hint">Quantos serão eleitos em ordem (ex: 3 = os três mais votados). Deve ser ≤ Máximo de escolhas.</div>
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="form-check">
+            <input type="checkbox" name="results_public">
+            <span>Resultados visíveis para os eleitores</span>
+          </label>
+          <div class="form-hint">Desmarcado: eleitores só veem o resultado após a votação ser encerrada. Marcado: resultados em tempo real.</div>
+        </div>
+
+        <div class="divider"></div>
+        <h3 style="font-family:var(--font-d);font-size:15px;color:var(--navy);margin-bottom:6px;padding-bottom:8px;border-bottom:1px solid var(--border);">
+          <i class="bi bi-people-fill"></i> Candidatos
+        </h3>
+        <p style="font-size:13px;color:var(--text-2);margin-bottom:14px;">
+          Adicione os candidatos abaixo. Clique em <i class="bi bi-search"></i> para buscar um membro votante e preencher automaticamente.
+        </p>
+        <div id="candidates-container"></div>
+        <button type="button" class="btn btn-outline btn-sm" onclick="addCandidateRow()">
+          <i class="bi bi-person-plus-fill"></i> Adicionar Candidato
+        </button>
+
+        <div class="divider"></div>
+        <div class="form-actions-bar">
+          <a href="{{ url_for('admin.elections') }}" class="btn btn-outline">Cancelar</a>
+          <button type="submit" class="btn btn-gold"><i class="bi bi-check-circle-fill"></i> Criar Eleição</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+{# ── Modal de busca de membro ── #}
+<div class="modal-overlay" id="member-pick-modal">
+  <div class="modal-box" style="max-width:480px;width:95%;">
+    <div class="modal-title" style="margin-bottom:12px;"><i class="bi bi-search"></i> Buscar Membro Votante</div>
+    <input type="text" id="mpick-input" class="form-control" placeholder="Digite nome ou CPF…" autocomplete="off"
+           style="margin-bottom:10px;">
+    <div id="mpick-results" style="max-height:260px;overflow-y:auto;border:1px solid var(--border);border-radius:var(--radius-sm);min-height:48px;">
+      <div style="padding:14px;text-align:center;color:var(--text-2);font-size:13px;">
+        Digite para buscar…
+      </div>
+    </div>
+    <div class="modal-actions" style="margin-top:14px;">
+      <button type="button" class="btn btn-outline" onclick="closeMemberPick()">Cancelar</button>
+    </div>
+  </div>
+</div>
+
+{% endblock %}
+{% block extra_scripts %}
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+  addCandidateRow();
+  addCandidateRow();
+
+  function toLocalDatetimeValue(d) {
+    const pad = n => String(n).padStart(2, '0');
+    return d.getFullYear() + '-' + pad(d.getMonth()+1) + '-' + pad(d.getDate())
+           + 'T' + pad(d.getHours()) + ':' + pad(d.getMinutes());
+  }
+  const now = new Date();
+  document.getElementById('start_date').value = toLocalDatetimeValue(new Date(now.getTime() + 5 * 60 * 1000));
+  document.getElementById('end_date').value   = toLocalDatetimeValue(new Date(now.getTime() + 2 * 60 * 60 * 1000));
+});
+
+// ── Override do addCandidateRow para incluir botão de busca ──────────────────
+let _baseCount = 0;
+const _origAdd = window.addCandidateRow;
+window.addCandidateRow = function() {
+  _baseCount++;
+  const n = _baseCount;
+  const container = document.getElementById('candidates-container');
+  if (!container) return;
+  const row = document.createElement('div');
+  row.className = 'candidate-row';
+  row.id = `cr-${n}`;
+  row.innerHTML = `
+    <div class="candidate-row-header">
+      <span class="candidate-row-num">Candidato #${n}</span>
+      <div style="display:flex;gap:6px;">
+        <button type="button" class="btn btn-sm btn-outline" title="Buscar membro votante"
+                onclick="openMemberPick(${n})" style="color:var(--navy);">
+          <i class="bi bi-search"></i>
+        </button>
+        <button type="button" class="btn btn-sm btn-outline" onclick="document.getElementById('cr-${n}').remove()"
+                title="Remover candidato">
+          <i class="bi bi-trash"></i>
+        </button>
+      </div>
+    </div>
+
+    {# avatar selecionado — badge de confirmação #}
+    <div id="cr-badge-${n}" style="display:none;background:var(--navy-l);border-radius:var(--radius-sm);
+         padding:7px 12px;margin-bottom:10px;align-items:center;gap:10px;">
+      <img id="cr-avatar-${n}" src="" alt="" style="width:32px;height:32px;border-radius:50%;object-fit:cover;display:none;">
+      <i id="cr-avatar-ph-${n}" class="bi bi-person-circle" style="font-size:22px;color:var(--navy);"></i>
+      <span id="cr-badge-txt-${n}" style="flex:1;font-size:13px;font-weight:600;color:var(--navy);"></span>
+      <button type="button" class="btn btn-sm btn-outline" onclick="clearCandidateMember(${n})"
+              title="Remover seleção"><i class="bi bi-x"></i></button>
+    </div>
+
+    {# hidden: member_user_id para este candidato #}
+    <input type="hidden" name="candidate_member_id[]" id="cr-mid-${n}" value="">
+
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label">Nome <span class="required">*</span></label>
+        <input type="text" name="candidate_name[]" id="cr-name-${n}" class="form-control"
+               placeholder="Nome completo" required>
+      </div>
+      <div class="form-group" id="cr-photo-wrap-${n}">
+        <label class="form-label">Foto</label>
+        <input type="file" name="candidate_photo[]" id="cr-photo-${n}" class="form-control" accept="image/*">
+      </div>
+    </div>
+    <div class="form-row-3">
+      <div class="form-group">
+        <label class="form-label">Igreja</label>
+        <input type="text" name="candidate_church[]" id="cr-church-${n}" class="form-control" placeholder="Igreja ou ministério">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Distrito</label>
+        <input type="text" name="candidate_district[]" id="cr-district-${n}" class="form-control" placeholder="Distrito">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Idade</label>
+        <input type="number" name="candidate_age[]" class="form-control" placeholder="Idade" min="1" max="120">
+      </div>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Descrição (opcional)</label>
+      <textarea name="candidate_desc[]" class="form-control" rows="2" placeholder="Bio ou apresentação..."></textarea>
+    </div>`;
+  container.appendChild(row);
+};
+
+// ── Modal de busca ───────────────────────────────────────────────────────────
+let _pickTarget = null;
+let _pickTimer  = null;
+
+function openMemberPick(rowN) {
+  _pickTarget = rowN;
+  document.getElementById('mpick-input').value = '';
+  document.getElementById('mpick-results').innerHTML =
+    '<div style="padding:14px;text-align:center;color:var(--text-2);font-size:13px;">Digite para buscar…</div>';
+  document.getElementById('member-pick-modal').classList.add('active');
+  setTimeout(() => document.getElementById('mpick-input').focus(), 100);
+}
+
+function closeMemberPick() {
+  document.getElementById('member-pick-modal').classList.remove('active');
+  _pickTarget = null;
+}
+
+document.getElementById('mpick-input').addEventListener('input', function() {
+  clearTimeout(_pickTimer);
+  const q = this.value.trim();
+  if (!q) {
+    document.getElementById('mpick-results').innerHTML =
+      '<div style="padding:14px;text-align:center;color:var(--text-2);font-size:13px;">Digite para buscar…</div>';
+    return;
+  }
+  _pickTimer = setTimeout(() => fetchMembersForPick(q), 280);
+});
+
+function fetchMembersForPick(q) {
+  const box = document.getElementById('mpick-results');
+  box.innerHTML = '<div style="padding:14px;text-align:center;color:var(--text-2);font-size:13px;"><i class="bi bi-hourglass-split"></i> Buscando…</div>';
+  fetch('/admin/api/voters?q=' + encodeURIComponent(q))
+    .then(r => r.json())
+    .then(data => {
+      if (!data.length) {
+        box.innerHTML = '<div style="padding:14px;text-align:center;color:var(--text-2);font-size:13px;">Nenhum membro encontrado.</div>';
+        return;
+      }
+      box.innerHTML = '';
+      data.forEach(v => {
+        const item = document.createElement('div');
+        item.className = 'member-result-item';
+        const img = v.avatar_path
+          ? `<img src="/uploads/${v.avatar_path}" alt="">`
+          : `<div class="mri-icon"><i class="bi bi-person"></i></div>`;
+        item.innerHTML = `${img}
+          <div class="mri-info">
+            <div class="mri-name">${v.full_name}</div>
+            <div class="mri-sub">${v.cpf}${v.church ? ' · '+v.church : ''}${v.district ? ' · '+v.district : ''}</div>
+          </div>`;
+        item.addEventListener('click', () => applyMemberToCandidateRow(v));
+        box.appendChild(item);
+      });
+    })
+    .catch(() => { box.innerHTML = '<div style="padding:14px;color:var(--red);font-size:13px;">Erro ao buscar.</div>'; });
+}
+
+function applyMemberToCandidateRow(v) {
+  const n = _pickTarget;
+  if (!n) return;
+  closeMemberPick();
+
+  // Preenche campos de texto e bloqueia
+  const setF = (id, val, lock) => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.value    = val || '';
+    el.readOnly = lock;
+    el.style.background = lock ? 'var(--navy-l)' : '';
+  };
+  setF(`cr-name-${n}`,     v.full_name, true);
+  setF(`cr-church-${n}`,   v.church,    true);
+  setF(`cr-district-${n}`, v.district,  true);
+
+  // Hidden member id
+  document.getElementById(`cr-mid-${n}`).value = v.id;
+
+  // Badge
+  const badge = document.getElementById(`cr-badge-${n}`);
+  badge.style.display = 'flex';
+  document.getElementById(`cr-badge-txt-${n}`).textContent = v.full_name +
+    (v.church ? ' · ' + v.church : '') + (v.district ? ' · ' + v.district : '');
+
+  // Foto
+  const photoWrap = document.getElementById(`cr-photo-wrap-${n}`);
+  if (v.avatar_path) {
+    const av = document.getElementById(`cr-avatar-${n}`);
+    av.src = '/uploads/' + v.avatar_path;
+    av.style.display = 'inline-block';
+    document.getElementById(`cr-avatar-ph-${n}`).style.display = 'none';
+    // Esconde o file input — foto virá do avatar
+    photoWrap.innerHTML = `<label class="form-label">Foto</label>
+      <div style="font-size:12px;color:var(--green);padding:6px 0;">
+        <i class="bi bi-check-circle-fill"></i> Foto do perfil será usada
+      </div>
+      <input type="hidden" name="candidate_photo[]" value="">`;
+  } else {
+    document.getElementById(`cr-avatar-ph-${n}`).style.display = 'inline-block';
+    document.getElementById(`cr-avatar-${n}`).style.display = 'none';
+  }
+}
+
+function clearCandidateMember(n) {
+  document.getElementById(`cr-mid-${n}`).value = '';
+  document.getElementById(`cr-badge-${n}`).style.display = 'none';
+  ['cr-name-','cr-church-','cr-district-'].forEach(pre => {
+    const el = document.getElementById(pre+n);
+    if (el) { el.value=''; el.readOnly=false; el.style.background=''; }
+  });
+  // Restaura file input
+  const wrap = document.getElementById(`cr-photo-wrap-${n}`);
+  if (wrap) wrap.innerHTML = `<label class="form-label">Foto</label>
+    <input type="file" name="candidate_photo[]" id="cr-photo-${n}" class="form-control" accept="image/*">`;
+}
+</script>
+{% endblock %}

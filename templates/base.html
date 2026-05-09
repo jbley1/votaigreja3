@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="pt-BR" data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#1a2744">
+  <title>{% block title %}VotaIgreja{% endblock %} — Sistema de Eleições</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Libre+Baskerville:ital,wght@0,400;0,700;1,400&family=Nunito:wght@300;400;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/main.css') }}">
+  <script>
+    // Apply theme before paint to avoid flash
+    (function(){ const t=localStorage.getItem('vi_theme')||'light'; document.documentElement.setAttribute('data-theme',t); })();
+  </script>
+  {% block extra_head %}{% endblock %}
+</head>
+<body class="{% block body_class %}{% endblock %}">
+
+{% if current_user.is_authenticated %}
+<div class="sidebar" id="sidebar">
+  <div class="sidebar-brand">
+    <div class="sidebar-logo"><i class="bi bi-award-fill"></i></div>
+    <div class="sidebar-brand-text">
+      <span class="brand-title">VotaIgreja</span>
+      <span class="brand-sub">Sistema de Eleições</span>
+    </div>
+  </div>
+  <div class="sidebar-user">
+    <div class="user-avatar-sm">
+      {% if current_user.avatar_path %}<img src="{{ url_for('uploaded_file', filename=current_user.avatar_path) }}" alt="">
+      {% else %}{{ current_user.full_name[0].upper() }}{% endif %}
+    </div>
+    <div class="user-info-sm">
+      <span class="user-name-sm">{{ current_user.full_name.split()[0] }}</span>
+      <span class="user-role-badge">{{ ROLE_LABELS.get(current_user.role, current_user.role) }}</span>
+    </div>
+  </div>
+  <nav class="sidebar-nav">
+    {% if current_user.is_viewer %}
+    <div class="nav-section-label">Administração</div>
+    <a href="{{ url_for('admin.dashboard') }}" class="nav-item {% if request.endpoint=='admin.dashboard' %}active{% endif %}">
+      <i class="bi bi-grid-fill"></i><span>Dashboard</span>
+    </a>
+    <a href="{{ url_for('admin.elections') }}" class="nav-item {% if 'election' in (request.endpoint or '') and 'history' not in (request.endpoint or '') and 'voter' not in (request.endpoint or '') %}active{% endif %}">
+      <i class="bi bi-ballot-fill"></i><span>Eleições</span>
+    </a>
+    {% if current_user.is_operator %}
+    <a href="{{ url_for('admin.users') }}" class="nav-item {% if 'user' in (request.endpoint or '') %}active{% endif %}">
+      <i class="bi bi-people-fill"></i><span>Membros</span>
+    </a>
+    <a href="{{ url_for('admin.invites') }}" class="nav-item {% if 'invite' in (request.endpoint or '') %}active{% endif %}">
+      <i class="bi bi-envelope-fill"></i><span>Convites</span>
+    </a>
+    <a href="{{ url_for('admin.import_data') }}" class="nav-item {% if request.endpoint=='admin.import_data' %}active{% endif %}">
+      <i class="bi bi-cloud-upload-fill"></i><span>Importar</span>
+    </a>
+    {% endif %}
+    <div class="nav-section-label">Relatórios</div>
+    <a href="{{ url_for('admin.history') }}" class="nav-item {% if request.endpoint=='admin.history' %}active{% endif %}">
+      <i class="bi bi-clock-history"></i><span>Histórico</span>
+    </a>
+    <a href="{{ url_for('admin.audit_log') }}" class="nav-item {% if request.endpoint=='admin.audit_log' %}active{% endif %}">
+      <i class="bi bi-shield-check"></i><span>Auditoria</span>
+    </a>
+    {% if current_user.is_admin %}
+    <a href="{{ url_for('setup') }}" class="nav-item {% if request.endpoint=='setup' %}active{% endif %}">
+      <i class="bi bi-database-fill-gear"></i><span>Banco de Dados</span>
+    </a>
+    {% endif %}
+    {% else %}
+    <div class="nav-section-label">Menu</div>
+    <a href="{{ url_for('voter.dashboard') }}" class="nav-item {% if request.endpoint=='voter.dashboard' %}active{% endif %}">
+      <i class="bi bi-house-fill"></i><span>Eleições Ativas</span>
+    </a>
+    <a href="{{ url_for('voter.history') }}" class="nav-item {% if request.endpoint=='voter.history' %}active{% endif %}">
+      <i class="bi bi-clock-history"></i><span>Meu Histórico</span>
+    </a>
+    <a href="{{ url_for('voter.profile') }}" class="nav-item {% if request.endpoint=='voter.profile' %}active{% endif %}">
+      <i class="bi bi-person-fill"></i><span>Meu Perfil</span>
+    </a>
+    {% endif %}
+  </nav>
+  <div class="sidebar-footer">
+    <a href="{{ url_for('auth.logout') }}" class="nav-item logout-item">
+      <i class="bi bi-box-arrow-left"></i><span>Sair</span>
+    </a>
+  </div>
+</div>
+<div class="sidebar-overlay" id="sidebarOverlay" onclick="toggleSidebar()"></div>
+<div class="main-wrapper">
+  <header class="topbar">
+    <button class="topbar-toggle" onclick="toggleSidebar()" aria-label="Menu"><i class="bi bi-list"></i></button>
+    <div class="topbar-title">{% block page_title %}{% endblock %}</div>
+    <div class="topbar-actions">
+      {% block topbar_actions %}{% endblock %}
+      <button class="theme-btn" id="themeBtn" onclick="toggleTheme()" title="Alternar tema">🌙</button>
+      <a href="{{ url_for('voter.profile') if not current_user.is_viewer else '#' }}" class="topbar-avatar">
+        {% if current_user.avatar_path %}<img src="{{ url_for('uploaded_file', filename=current_user.avatar_path) }}" alt="">
+        {% else %}{{ current_user.full_name[0].upper() }}{% endif %}
+      </a>
+    </div>
+  </header>
+  <main class="main-content">
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+        <div class="alerts-container">
+          {% for cat, msg in messages %}
+          <div class="alert alert-{{ cat }} alert-dismissible">
+            <i class="bi bi-{% if cat=='success' %}check-circle-fill{% elif cat=='danger' %}exclamation-triangle-fill{% elif cat=='warning' %}exclamation-circle-fill{% else %}info-circle-fill{% endif %}"></i>
+            <span>{{ msg }}</span>
+            <button class="alert-close" onclick="this.parentElement.remove()">×</button>
+          </div>
+          {% endfor %}
+        </div>
+      {% endif %}
+    {% endwith %}
+    {% block content %}{% endblock %}
+  </main>
+</div>
+{% else %}
+{% with messages = get_flashed_messages(with_categories=true) %}
+  {% if messages %}
+  <div class="auth-alerts">
+    {% for cat, msg in messages %}
+    <div class="alert alert-{{ cat }}">
+      <i class="bi bi-{% if cat=='success' %}check-circle-fill{% elif cat=='danger' %}exclamation-triangle-fill{% elif cat=='warning' %}exclamation-circle-fill{% else %}info-circle-fill{% endif %}"></i>
+      <span>{{ msg }}</span>
+      <button class="alert-close" onclick="this.parentElement.remove()">×</button>
+    </div>
+    {% endfor %}
+  </div>
+  {% endif %}
+{% endwith %}
+{% block auth_content %}{% endblock %}
+{% endif %}
+
+<script src="{{ url_for('static', filename='js/main.js') }}"></script>
+{% block extra_scripts %}{% endblock %}
+</body>
+</html>

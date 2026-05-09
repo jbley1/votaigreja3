@@ -1,0 +1,107 @@
+{% extends "base.html" %}
+{% block title %}Novo Membro{% endblock %}
+{% block page_title %}Cadastrar Membro{% endblock %}
+{% block content %}
+<div style="max-width:580px;">
+  <a href="{{ url_for('admin.users') }}" class="btn btn-outline btn-sm mb-3">
+    <i class="bi bi-arrow-left"></i> Voltar
+  </a>
+  <div class="card">
+    <div class="card-header">
+      <div class="card-title"><i class="bi bi-person-plus-fill text-gold"></i> Novo Usuário</div>
+    </div>
+    <div class="card-body">
+      <form method="POST" id="create-user-form">
+        <div class="form-group">
+          <label class="form-label">Tipo de Acesso <span class="required">*</span></label>
+          <select name="role" class="form-control" id="role-select" onchange="onRoleChange(this.value)">
+            {% for role, label in role_labels.items() %}
+            {% if role != 'admin' or current_user.is_admin %}
+            <option value="{{ role }}" {% if role=='voter' %}selected{% endif %}>{{ label }}</option>
+            {% endif %}
+            {% endfor %}
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label">Nome completo <span class="required">*</span></label>
+          <input type="text" name="full_name" class="form-control" placeholder="Nome completo" required>
+        </div>
+
+        <!-- CPF (eleitores) -->
+        <div class="form-group" id="cpf-group">
+          <label class="form-label">CPF <span class="required">*</span></label>
+          <input type="text" name="cpf" class="form-control"
+                 placeholder="999.999.999-99"
+                 maxlength="14"
+                 oninput="this.value=this.value.replace(/[^0-9.\-]/g,'')">
+          <div class="form-hint">Será usado como login pelo eleitor.</div>
+        </div>
+
+        <!-- Username (admins/operadores) -->
+        <div class="form-group" id="username-group" style="display:none;">
+          <label class="form-label">Usuário (login) <span class="required">*</span></label>
+          <input type="text" name="username" class="form-control" placeholder="sem espaços">
+        </div>
+
+        <div class="form-group">
+          <label class="form-label">E-mail</label>
+          <input type="email" name="email" class="form-control" placeholder="opcional">
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">Igreja / Congregação</label>
+            <input type="text" name="church" class="form-control">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Distrito</label>
+            <input type="text" name="district" class="form-control">
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label">Senha <span class="required">*</span></label>
+          <input type="password" name="password" class="form-control"
+                 placeholder="mínimo 6 caracteres" required>
+        </div>
+
+        <div class="alert alert-info" style="font-size:13px;margin-bottom:16px;">
+          <i class="bi bi-info-circle-fill"></i>
+          <span>
+            <strong>Eleitor</strong>: acessa pelo CPF + senha, pode votar.<br>
+            <strong>Operador</strong>: gerencia eleições, importa membros, emite convites.<br>
+            <strong>Visualizador</strong>: só acompanha resultados e relatórios.<br>
+            <strong>Admin</strong>: controle total do sistema.
+          </span>
+        </div>
+
+        <div style="display:flex;gap:12px;justify-content:flex-end;">
+          <a href="{{ url_for('admin.users') }}" class="btn btn-outline">Cancelar</a>
+          <button type="submit" class="btn btn-gold">
+            <i class="bi bi-person-check-fill"></i> Cadastrar
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}
+{% block extra_scripts %}
+<script>
+function onRoleChange(role) {
+  const cpfGroup  = document.getElementById('cpf-group');
+  const userGroup = document.getElementById('username-group');
+  if (role === 'voter') {
+    cpfGroup.style.display  = 'block';
+    userGroup.style.display = 'none';
+  } else {
+    cpfGroup.style.display  = 'none';
+    userGroup.style.display = 'block';
+  }
+}
+document.addEventListener('DOMContentLoaded', () => {
+  onRoleChange(document.getElementById('role-select').value);
+});
+</script>
+{% endblock %}

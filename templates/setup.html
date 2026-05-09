@@ -1,0 +1,156 @@
+{% extends "base.html" %}
+{% block title %}Configurar Banco de Dados{% endblock %}
+{% block page_title %}Banco de Dados{% endblock %}
+{% block content %}
+<div class="setup-page">
+  {% if current_cfg %}
+  <div class="alert alert-success mb-3">
+    <i class="bi bi-database-fill-check"></i>
+    <span>
+      Banco configurado: <strong>{{ current_cfg.get('type','sqlite').upper() }}</strong>
+      {% if current_cfg.get('type') != 'sqlite' %}
+        — {{ current_cfg.get('host') }}/{{ current_cfg.get('database') }}
+      {% else %}
+        — {{ current_cfg.get('sqlite_path', 'votacao.db') }}
+      {% endif %}
+    </span>
+  </div>
+  {% endif %}
+
+  <div class="card">
+    <div class="card-header">
+      <div class="card-title"><i class="bi bi-database-fill-gear text-gold"></i> Configurar Banco de Dados</div>
+    </div>
+    <div class="card-body">
+      <p style="font-size:13px;color:var(--gray-500);margin-bottom:20px;">
+        Escolha o tipo de banco de dados. As tabelas serão criadas/atualizadas automaticamente após salvar.
+      </p>
+
+      <div class="db-type-tabs">
+        <button class="db-type-tab active" id="db-sqlite" onclick="selectDbType('sqlite')">
+          <i class="bi bi-file-earmark-binary"></i> SQLite
+        </button>
+        <button class="db-type-tab" id="db-postgresql" onclick="selectDbType('postgresql')">
+          <i class="bi bi-elephant"></i> PostgreSQL
+        </button>
+        <button class="db-type-tab" id="db-mysql" onclick="selectDbType('mysql')">
+          <i class="bi bi-server"></i> MySQL / MariaDB
+        </button>
+      </div>
+
+      <form method="POST">
+        <input type="hidden" name="db_type" id="db-type-value" value="sqlite">
+
+        <!-- SQLite fields -->
+        <div id="fields-sqlite">
+          <div class="form-group">
+            <label class="form-label">Caminho do arquivo .db</label>
+            <input type="text" name="sqlite_path" class="form-control"
+                   value="{{ current_cfg.get('sqlite_path', '') if current_cfg else '' }}"
+                   placeholder="Deixe em branco para usar padrão (votacao.db)">
+            <div class="form-hint">Exemplo: C:\sistemas\votaigreja\votacao.db</div>
+          </div>
+          <div class="alert alert-info">
+            <i class="bi bi-info-circle-fill"></i>
+            <span>SQLite é perfeito para instalações locais e até ~500 usuários simultâneos com WAL mode.</span>
+          </div>
+        </div>
+
+        <!-- PostgreSQL fields -->
+        <div id="fields-postgresql" style="display:none;">
+          <div class="form-row">
+            <div class="form-group">
+              <label class="form-label">Host <span class="required">*</span></label>
+              <input type="text" name="host" class="form-control"
+                     value="{{ current_cfg.get('host','localhost') if current_cfg else 'localhost' }}" placeholder="localhost">
+            </div>
+            <div class="form-group">
+              <label class="form-label">Porta</label>
+              <input type="text" name="port" class="form-control"
+                     value="{{ current_cfg.get('port','5432') if current_cfg else '5432' }}" placeholder="5432">
+            </div>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Nome do Banco <span class="required">*</span></label>
+            <input type="text" name="database" class="form-control"
+                   value="{{ current_cfg.get('database','') if current_cfg else '' }}" placeholder="votaigreja">
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label class="form-label">Usuário <span class="required">*</span></label>
+              <input type="text" name="user" class="form-control"
+                     value="{{ current_cfg.get('user','') if current_cfg else '' }}" placeholder="postgres">
+            </div>
+            <div class="form-group">
+              <label class="form-label">Senha <span class="required">*</span></label>
+              <input type="password" name="password" class="form-control" placeholder="••••••••">
+            </div>
+          </div>
+          <div class="alert alert-info">
+            <i class="bi bi-info-circle-fill"></i>
+            <span>Recomendado para 500+ usuários simultâneos. Instale <code>psycopg2-binary</code> antes de usar.</span>
+          </div>
+        </div>
+
+        <!-- MySQL fields -->
+        <div id="fields-mysql" style="display:none;">
+          <div class="form-row">
+            <div class="form-group">
+              <label class="form-label">Host <span class="required">*</span></label>
+              <input type="text" name="host" class="form-control" placeholder="localhost">
+            </div>
+            <div class="form-group">
+              <label class="form-label">Porta</label>
+              <input type="text" name="port" class="form-control" placeholder="3306">
+            </div>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Nome do Banco <span class="required">*</span></label>
+            <input type="text" name="database" class="form-control" placeholder="votaigreja">
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label class="form-label">Usuário <span class="required">*</span></label>
+              <input type="text" name="user" class="form-control" placeholder="root">
+            </div>
+            <div class="form-group">
+              <label class="form-label">Senha <span class="required">*</span></label>
+              <input type="password" name="password" class="form-control" placeholder="••••••••">
+            </div>
+          </div>
+        </div>
+
+        <div class="divider"></div>
+        <button type="submit" class="btn btn-gold btn-block">
+          <i class="bi bi-plug-fill"></i> Testar Conexão e Salvar
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <div class="card mt-3">
+    <div class="card-header">
+      <div class="card-title" style="font-size:14px;"><i class="bi bi-info-circle-fill"></i> Criação Automática de Tabelas</div>
+    </div>
+    <div class="card-body" style="font-size:13px;color:var(--gray-500);line-height:1.8;">
+      Após configurar o banco, o sistema cria automaticamente as seguintes tabelas:
+      <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;">
+        {% for t in ['users','elections','candidates','votes','invite_tokens','db_config'] %}
+        <code style="background:var(--gray-100);padding:3px 8px;border-radius:4px;font-size:12px;">{{ t }}</code>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+{% block extra_scripts %}
+<script>
+  document.addEventListener('DOMContentLoaded', () => {
+    // FIX: usa safe_cfg (sem senha) em vez de current_cfg completo
+    const cfg = {{ (safe_cfg | tojson) if safe_cfg else 'null' }};
+    if (cfg && cfg.type && cfg.type !== 'sqlite') {
+      selectDbType(cfg.type);
+    }
+  });
+</script>
+{% endblock %}

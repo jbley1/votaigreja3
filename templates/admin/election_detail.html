@@ -1,0 +1,531 @@
+{% extends "base.html" %}
+{% block title %}{{ election.title }}{% endblock %}
+{% block page_title %}{{ election.title }}{% endblock %}
+{% block topbar_actions %}
+  {% if current_user.is_operator %}
+  <a href="{{ url_for('admin.edit_election', eid=election.id) }}" class="btn btn-outline btn-sm"><i class="bi bi-pencil"></i> Editar</a>
+  <a href="{{ url_for('telao.show', eid=election.id) }}" class="btn btn-primary btn-sm" target="_blank"><i class="bi bi-display"></i> Telão</a>
+  {% endif %}
+{% endblock %}
+{% block content %}
+<a href="{{ url_for('admin.elections') }}" class="btn btn-outline btn-sm mb-3"><i class="bi bi-arrow-left"></i> Voltar</a>
+
+{# ── Paused Banner ── #}
+{% if election.is_paused %}
+<div class="paused-banner">
+  <i class="bi bi-pause-circle-fill"></i>
+  <div>
+    <strong>Votação Pausada</strong>
+    {% if election.pause_reason %}<br><span style="font-size:13px;opacity:.85;">{{ election.pause_reason }}</span>{% endif %}
+  </div>
+</div>
+{% endif %}
+
+{# ── Header Card ── #}
+<div class="card mb-3">
+  <div class="election-header-body">
+    {% if election.cover_image %}
+    <img src="{{ url_for('uploaded_file', filename=election.cover_image) }}"
+         class="election-cover-thumb" alt="">
+    {% endif %}
+    <div style="flex:1;min-width:0;">
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
+        <span class="badge badge-{{ 'paused' if election.is_paused else election.computed_status }}">
+          {{ 'II Pausada' if election.is_paused else {'active':'● Ativa','pending':'◌ Pendente','finished':'✓ Encerrada'}.get(election.computed_status,'—') }}
+        </span>
+        <span class="badge" style="background:var(--gold-pale);color:var(--gold);">
+          {{ {'single':'Voto Único','multiple':'Múltipla Escolha','ranking':'Ranking'}.get(election.vote_type,'—') }}
+          {% if election.vote_type != 'single' %} (máx. {{ election.max_choices }}){% endif %}
+        </span>
+        {% if election.round_number > 1 %}
+        <span class="badge" style="background:var(--red-l);color:var(--red);">{{ election.round_number }}º Turno</span>
+        {% endif %}
+      </div>
+      <h2 style="font-family:var(--font-d);font-size:20px;color:var(--navy);margin-bottom:6px;">{{ election.title }}</h2>
+      <div style="display:flex;gap:16px;flex-wrap:wrap;font-size:13px;color:var(--text-2);">
+        <span><i class="bi bi-briefcase"></i> {{ election.position }}</span>
+        {% if election.location %}<span><i class="bi bi-geo-alt"></i> {{ election.location }}</span>{% endif %}
+        <span><i class="bi bi-calendar3"></i> {{ election.start_date.strftime('%d/%m/%Y %H:%M') }} → {{ election.end_date.strftime('%d/%m/%Y %H:%M') }}</span>
+        <span><i class="bi bi-people"></i> <strong>{{ total }}</strong> participante(s)</span>
+      </div>
+      {% if election.description %}
+      <p style="margin-top:8px;font-size:13px;color:var(--text-2);">{{ election.description }}</p>
+      {% endif %}
+    </div>
+  </div><!-- /election-header-body -->
+
+  {# ── Emergency Controls ── #}
+  {% if current_user.is_operator and election.computed_status in ('active','paused') %}
+  <div class="emergency-bar">
+    <span class="emergency-title"><i class="bi bi-shield-exclamation text-orange"></i> Controles de Emergência</span>
+
+    {% if election.is_paused %}
+    <form method="POST" action="{{ url_for('admin.resume_election', eid=election.id) }}" style="display:inline;">
+      <button type="submit" class="btn btn-success btn-sm"><i class="bi bi-play-fill"></i> Retomar</button>
+    </form>
+    {% else %}
+    <button type="button" class="btn btn-warning btn-sm" onclick="document.getElementById('pause-modal').classList.add('active')">
+      <i class="bi bi-pause-fill"></i> Pausar
+    </button>
+    {% endif %}
+
+    <button type="button" class="btn btn-outline btn-sm" onclick="document.getElementById('extend-modal').classList.add('active')">
+      <i class="bi bi-clock-history"></i> Estender
+    </button>
+
+    <form method="POST" action="{{ url_for('admin.finish_election', eid=election.id) }}" style="display:inline;">
+      <button type="button" class="btn btn-danger btn-sm" onclick="confirmDelete('Encerrar definitivamente?','finish-form-{{ election.id }}')">
+        <i class="bi bi-stop-fill"></i> Encerrar
+      </button>
+    </form>
+    <form id="finish-form-{{ election.id }}" method="POST" action="{{ url_for('admin.finish_election', eid=election.id) }}"></form>
+  </div>
+  {% endif %}
+
+  {# ── Export buttons ── #}
+  {% if election.computed_status == 'finished' or total > 0 %}
+  <div class="election-action-btns">
+    <a href="{{ url_for('reports.election_excel', eid=election.id) }}" class="btn btn-outline btn-sm">
+      <i class="bi bi-file-earmark-spreadsheet-fill" style="color:var(--green)"></i> Exportar Excel
+    </a>
+    <a href="{{ url_for('reports.election_pdf', eid=election.id) }}" class="btn btn-outline btn-sm">
+      <i class="bi bi-file-earmark-pdf-fill" style="color:var(--red)"></i> Exportar PDF
+    </a>
+    <a href="{{ url_for('telao.show', eid=election.id) }}" class="btn btn-outline btn-sm" target="_blank">
+      <i class="bi bi-display-fill" style="color:var(--navy)"></i> Telão
+    </a>
+    <a href="{{ url_for('telao.public', eid=election.id) }}" class="btn btn-outline btn-sm" target="_blank">
+      <i class="bi bi-globe2" style="color:var(--gold)"></i> Link Público
+    </a>
+  </div>
+  {% endif %}
+</div>
+
+<div class="election-detail-grid">
+
+  {# ── Ranking ── #}
+  <div class="card">
+    <div class="card-header">
+      <div class="card-title"><i class="bi bi-trophy-fill text-gold"></i> Ranking</div>
+      <span style="font-size:13px;color:var(--text-2);" id="total-votes-count">{{ total }} voto(s)</span>
+    </div>
+    <div class="card-body">
+      {% if ranking %}
+      <div class="ranking-list" id="ranking-container">
+        {% for c in ranking %}
+        {% set rank = loop.index %}
+        {% set pct = (c._vote_count / total * 100)|round(1) if total > 0 else 0 %}
+        <div class="ranking-item {% if rank<=3 %}rank-{{ rank }}{% endif %}" data-rank-index="{{ loop.index0 }}">
+          <div class="rank-number {% if rank>3 %}default{% endif %}">{{ rank }}</div>
+          <div class="rank-photo">
+            {% if c.photo_path %}<img src="{{ url_for('uploaded_file', filename=c.photo_path) }}" alt="">
+            {% else %}<i class="bi bi-person"></i>{% endif %}
+          </div>
+          <div class="rank-info">
+            <div class="rank-name">{{ c.name }}{% if rank==1 and total>0 %} 👑{% endif %}</div>
+            {% if c.church or c.district %}
+            <div class="rank-sub">{{ c.church or '' }}{% if c.church and c.district %} · {% endif %}{{ c.district or '' }}</div>
+            {% endif %}
+            <div class="rank-votes" id="votes-{{ loop.index0 }}">{{ c._vote_count }} {{ 'voto' if c._vote_count==1 else 'votos' }}</div>
+          </div>
+          <div class="rank-bar-wrap">
+            <div class="rank-bar"><div class="rank-bar-fill" id="bar-{{ loop.index0 }}" style="width:{{ pct }}%"></div></div>
+            <div class="rank-pct" id="pct-{{ loop.index0 }}">{{ pct }}%</div>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+      {% if election.is_active %}
+      <button class="btn btn-outline btn-sm mt-2" onclick="refreshResults({{ election.id }}, '/admin/eleicoes/{{ election.id }}/resultados-json')">
+        <i class="bi bi-arrow-clockwise"></i> Atualizar
+      </button>
+      {% endif %}
+      {% else %}
+      <div class="empty-state" style="padding:30px 0;">
+        <div class="empty-state-icon"><i class="bi bi-people"></i></div>
+        <p>Nenhum candidato cadastrado.</p>
+      </div>
+      {% endif %}
+    </div>
+  </div>
+
+  {# ── Right column ── #}
+  <div>
+    {# Add candidate #}
+    {% if current_user.is_operator %}
+    <div class="card mb-3" style="overflow:visible;">
+      <div class="card-header"><div class="card-title"><i class="bi bi-person-plus-fill"></i> Adicionar Candidato</div></div>
+      <div class="card-body" style="overflow:visible;">
+        {# ── Busca de membro votante ── #}
+        <div class="form-group" style="position:relative;z-index:100;">
+          <label class="form-label"><i class="bi bi-search"></i> Buscar Membro Votante <span style="font-size:11px;color:var(--text-2);">(opcional)</span></label>
+          <input type="text" id="member-search-input" class="form-control"
+                 placeholder="Digite nome ou CPF para buscar…" autocomplete="off">
+          <div id="member-search-results" style="
+            display:none;position:absolute;z-index:9999;left:0;right:0;
+            background:var(--card-bg, #fff);border:1px solid var(--border);
+            border-radius:var(--radius-sm);box-shadow:var(--shadow-md);
+            max-height:220px;overflow-y:auto;margin-top:2px;"></div>
+          <div id="member-selected-badge" style="display:none;margin-top:8px;
+               background:var(--navy-l);border-radius:var(--radius-sm);
+               padding:8px 12px;align-items:center;gap:10px;">
+            <img id="member-avatar-preview" src="" alt=""
+                 style="width:36px;height:36px;border-radius:50%;object-fit:cover;display:none;">
+            <i id="member-avatar-placeholder" class="bi bi-person-circle"
+               style="font-size:26px;color:var(--navy);"></i>
+            <div style="flex:1;min-width:0;">
+              <div id="member-badge-name" style="font-weight:700;font-size:14px;color:var(--navy);"></div>
+              <div id="member-badge-sub"  style="font-size:11px;color:var(--text-2);"></div>
+            </div>
+            <button type="button" class="btn btn-outline btn-sm" onclick="clearMemberSelection()"
+                    title="Remover seleção"><i class="bi bi-x"></i></button>
+          </div>
+        </div>
+
+        <form method="POST" action="{{ url_for('admin.add_candidate', eid=election.id) }}"
+              enctype="multipart/form-data" id="add-candidate-form">
+          <input type="hidden" name="member_user_id" id="member_user_id" value="">
+          <input type="hidden" name="use_avatar"     id="use_avatar"     value="0">
+
+          {# Campos de texto — bloqueados quando membro selecionado #}
+          <div class="form-group">
+            <label class="form-label">Nome <span class="required">*</span></label>
+            <input type="text" name="name" id="cand-name" class="form-control"
+                   placeholder="Nome completo" required>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label class="form-label">Igreja</label>
+              <input type="text" name="church" id="cand-church" class="form-control" placeholder="Igreja">
+            </div>
+            <div class="form-group">
+              <label class="form-label">Distrito</label>
+              <input type="text" name="district" id="cand-district" class="form-control" placeholder="Distrito">
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label class="form-label">Idade</label>
+              <input type="number" name="age" class="form-control" placeholder="Idade" min="1">
+            </div>
+            <div class="form-group">
+              <label class="form-label" id="photo-label">Foto</label>
+              <div id="photo-upload-area">
+                <input type="file" name="photo" id="cand-photo" class="form-control" accept="image/*">
+              </div>
+              {# Quando membro tem avatar: mostra opções #}
+              <div id="avatar-options" style="display:none;margin-top:6px;">
+                <label style="display:flex;align-items:center;gap:8px;font-size:13px;cursor:pointer;">
+                  <input type="checkbox" id="keep-avatar-chk" checked onchange="toggleAvatarUse(this)">
+                  <span>Usar foto do perfil do membro</span>
+                </label>
+                <div id="manual-photo-override" style="display:none;margin-top:6px;">
+                  <input type="file" name="photo" id="cand-photo-override" class="form-control" accept="image/*">
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Descrição</label>
+            <textarea name="description" class="form-control" rows="2" placeholder="Bio..."></textarea>
+          </div>
+          <button type="submit" class="btn btn-primary btn-sm"><i class="bi bi-plus-circle"></i> Adicionar</button>
+        </form>
+      </div>
+    </div>
+    {% endif %}
+
+    {# Candidates list #}
+    <div class="card mb-3">
+      <div class="card-header">
+        <div class="card-title"><i class="bi bi-people-fill"></i> Candidatos ({{ election.candidates.count() }})</div>
+      </div>
+      {% if election.candidates.count() %}
+      <div class="table-wrapper">
+        <table>
+          <thead><tr><th>Foto</th><th>Nome</th><th>Igreja/Distrito</th><th>Votos</th>{% if current_user.is_operator %}<th></th>{% endif %}</tr></thead>
+          <tbody>
+          {% for c in election.candidates.all() %}
+          <tr>
+            <td>{% if c.photo_path %}<img src="{{ url_for('uploaded_file', filename=c.photo_path) }}" style="width:36px;height:36px;border-radius:50%;object-fit:cover;" alt="">{% else %}<span style="font-size:22px;">👤</span>{% endif %}</td>
+            <td><strong>{{ c.name }}</strong>{% if c.age %}<span style="font-size:11px;color:var(--text-2);margin-left:6px;">{{ c.age }} anos</span>{% endif %}</td>
+            <td style="font-size:12px;color:var(--text-2);">{{ c.church or '—' }}{% if c.district %} / {{ c.district }}{% endif %}</td>
+            <td><strong>{{ c.vote_count }}</strong></td>
+            {% if current_user.is_operator %}
+            <td>
+              <form id="del-c-{{ c.id }}" method="POST" action="{{ url_for('admin.delete_candidate', cid=c.id) }}"></form>
+              <button type="button" class="btn btn-sm btn-icon btn-outline" onclick="confirmDelete('Remover {{ c.name }}?','del-c-{{ c.id }}')">
+                <i class="bi bi-trash" style="color:var(--red)"></i>
+              </button>
+            </td>
+            {% endif %}
+          </tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+      <div class="empty-state" style="padding:24px 0;"><p>Nenhum candidato ainda.</p></div>
+      {% endif %}
+    </div>
+
+    {# Second round #}
+    {% if current_user.is_operator and election.computed_status == 'finished' and total > 0 %}
+    <div class="card">
+      <div class="card-header"><div class="card-title"><i class="bi bi-arrow-repeat text-gold"></i> Criar 2º Turno</div></div>
+      <div class="card-body">
+        <p style="font-size:13px;color:var(--text-2);margin-bottom:12px;">Os 2 candidatos mais votados serão incluídos automaticamente.</p>
+        <form method="POST" action="{{ url_for('admin.create_second_round', eid=election.id) }}">
+          <div class="form-row">
+            <div class="form-group">
+              <label class="form-label">Início <span class="required">*</span></label>
+              <input type="datetime-local" id="sr_start" name="start_date" class="form-control" required>
+            </div>
+            <div class="form-group">
+              <label class="form-label">Término <span class="required">*</span></label>
+              <input type="datetime-local" id="sr_end" name="end_date" class="form-control" required>
+            </div>
+          </div>
+          <button type="submit" class="btn btn-gold btn-sm"><i class="bi bi-arrow-repeat"></i> Criar 2º Turno</button>
+        </form>
+      </div>
+    </div>
+    {% endif %}
+  </div>
+</div>
+
+{# ── Pause Modal ── #}
+<div class="modal-overlay" id="pause-modal">
+  <div class="modal-box">
+    <div class="modal-icon">⏸️</div>
+    <div class="modal-title">Pausar Votação</div>
+    <form method="POST" action="{{ url_for('admin.pause_election', eid=election.id) }}">
+      <div class="form-group" style="text-align:left;">
+        <label class="form-label">Motivo (opcional)</label>
+        <input type="text" name="reason" class="form-control" placeholder="Ex: Problemas técnicos, intervalo...">
+      </div>
+      <div class="modal-actions">
+        <button type="button" class="btn btn-outline" onclick="document.getElementById('pause-modal').classList.remove('active')">Cancelar</button>
+        <button type="submit" class="btn btn-warning"><i class="bi bi-pause-fill"></i> Pausar</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+{# ── Extend Modal ── #}
+<div class="modal-overlay" id="extend-modal">
+  <div class="modal-box">
+    <div class="modal-icon">⏰</div>
+    <div class="modal-title">Estender Votação</div>
+    <form method="POST" action="{{ url_for('admin.extend_election', eid=election.id) }}">
+      <div class="form-group" style="text-align:left;">
+        <label class="form-label">Estender em quantos minutos? <span class="required">*</span></label>
+        <select name="minutes" class="form-control">
+          <option value="15">15 minutos</option>
+          <option value="30" selected>30 minutos</option>
+          <option value="60">1 hora</option>
+          <option value="120">2 horas</option>
+          <option value="1440">1 dia</option>
+        </select>
+      </div>
+      <div class="modal-actions">
+        <button type="button" class="btn btn-outline" onclick="document.getElementById('extend-modal').classList.remove('active')">Cancelar</button>
+        <button type="submit" class="btn btn-primary"><i class="bi bi-clock-history"></i> Estender</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}
+{% block extra_scripts %}
+<style>
+/* ── Election detail: header responsivo ── */
+.election-header-body {
+  display: flex;
+  gap: 20px;
+  padding: 22px;
+  flex-wrap: wrap;
+  align-items: flex-start;
+}
+.election-cover-thumb {
+  width: 120px;
+  height: 120px;
+  object-fit: cover;
+  border-radius: var(--radius-sm);
+  flex-shrink: 0;
+}
+@media (max-width: 639px) {
+  .election-header-body {
+    flex-direction: column;
+    gap: 12px;
+    padding: 14px;
+  }
+  .election-cover-thumb {
+    width: 100%;
+    height: 180px;
+    border-radius: var(--radius-sm);
+  }
+  .election-header-body > div > div:first-child { gap: 6px; }
+  .election-header-body .bi-calendar3 ~ * { font-size: 11px; }
+}
+/* ── member search results item ── */
+.member-result-item {
+  display: flex; align-items: center; gap: 10px;
+  padding: 8px 12px; cursor: pointer; transition: background .15s;
+}
+.member-result-item:hover { background: var(--navy-l); }
+.member-result-item img {
+  width:32px; height:32px; border-radius:50%; object-fit:cover; flex-shrink:0;
+}
+.member-result-item .mri-icon {
+  width:32px; height:32px; border-radius:50%;
+  background:var(--border); display:flex; align-items:center; justify-content:center;
+  font-size:18px; flex-shrink:0;
+}
+.member-result-item .mri-info { flex:1; min-width:0; }
+.member-result-item .mri-name { font-weight:600; font-size:13px; color:var(--navy); }
+.member-result-item .mri-sub  { font-size:11px; color:var(--text-2); }
+</style>
+<script>
+// ── Member search / auto-fill ────────────────────────────────────────────────
+const UPLOAD_BASE = '/uploads/';
+let searchTimeout = null;
+
+const searchInput    = document.getElementById('member-search-input');
+const resultsBox     = document.getElementById('member-search-results');
+const selectedBadge  = document.getElementById('member-selected-badge');
+const memberIdInput  = document.getElementById('member_user_id');
+const useAvatarInput = document.getElementById('use_avatar');
+
+if (searchInput) {
+  searchInput.addEventListener('input', function() {
+    clearTimeout(searchTimeout);
+    const q = this.value.trim();
+    if (!q) { resultsBox.style.display='none'; return; }
+    searchTimeout = setTimeout(() => fetchMembers(q), 280);
+  });
+  document.addEventListener('click', function(e) {
+    if (!searchInput.contains(e.target) && !resultsBox.contains(e.target))
+      resultsBox.style.display = 'none';
+  });
+}
+
+function fetchMembers(q) {
+  fetch('/admin/api/voters?q=' + encodeURIComponent(q))
+    .then(r => r.json())
+    .then(data => {
+      resultsBox.innerHTML = '';
+      if (!data.length) {
+        resultsBox.innerHTML = '<div style="padding:10px 14px;font-size:13px;color:var(--text-2);">Nenhum membro encontrado.</div>';
+        resultsBox.style.display = 'block';
+        return;
+      }
+      data.forEach(v => {
+        const el = document.createElement('div');
+        el.className = 'member-result-item';
+        const imgHtml = v.avatar_path
+          ? `<img src="${UPLOAD_BASE}${v.avatar_path}" alt="">`
+          : `<div class="mri-icon"><i class="bi bi-person"></i></div>`;
+        el.innerHTML = `${imgHtml}
+          <div class="mri-info">
+            <div class="mri-name">${v.full_name}</div>
+            <div class="mri-sub">${v.cpf}${v.church ? ' · '+v.church : ''}${v.district ? ' · '+v.district : ''}</div>
+          </div>`;
+        el.addEventListener('click', () => selectMember(v));
+        resultsBox.appendChild(el);
+      });
+      resultsBox.style.display = 'block';
+    })
+    .catch(() => { resultsBox.style.display='none'; });
+}
+
+function selectMember(v) {
+  resultsBox.style.display = 'none';
+  searchInput.value = v.full_name;
+
+  // Preenche campos de texto e bloqueia edição
+  setField('cand-name',     v.full_name, true);
+  setField('cand-church',   v.church,    true);
+  setField('cand-district', v.district,  true);
+
+  memberIdInput.value  = v.id;
+
+  // Badge de confirmação
+  selectedBadge.style.display = 'flex';
+  document.getElementById('member-badge-name').textContent = v.full_name;
+  document.getElementById('member-badge-sub').textContent  =
+    [v.cpf, v.church, v.district].filter(Boolean).join(' · ');
+
+  // Foto: se tiver avatar, usa por padrão
+  const avatarOptions   = document.getElementById('avatar-options');
+  const avatarPreview   = document.getElementById('member-avatar-preview');
+  const avatarPlaceholder = document.getElementById('member-avatar-placeholder');
+  const photoUploadArea = document.getElementById('photo-upload-area');
+
+  if (v.avatar_path) {
+    useAvatarInput.value = '1';
+    avatarPreview.src    = UPLOAD_BASE + v.avatar_path;
+    avatarPreview.style.display      = 'inline-block';
+    avatarPlaceholder.style.display  = 'none';
+    photoUploadArea.style.display    = 'none';
+    avatarOptions.style.display      = 'block';
+    document.getElementById('keep-avatar-chk').checked = true;
+    document.getElementById('manual-photo-override').style.display = 'none';
+  } else {
+    useAvatarInput.value = '0';
+    avatarPreview.style.display     = 'none';
+    avatarPlaceholder.style.display = 'inline-block';
+    photoUploadArea.style.display   = 'block';
+    avatarOptions.style.display     = 'none';
+  }
+}
+
+function toggleAvatarUse(chk) {
+  const override = document.getElementById('manual-photo-override');
+  if (chk.checked) {
+    useAvatarInput.value   = '1';
+    override.style.display = 'none';
+  } else {
+    useAvatarInput.value   = '0';
+    override.style.display = 'block';
+  }
+}
+
+function clearMemberSelection() {
+  searchInput.value    = '';
+  memberIdInput.value  = '';
+  useAvatarInput.value = '0';
+  selectedBadge.style.display = 'none';
+  setField('cand-name',     '', false);
+  setField('cand-church',   '', false);
+  setField('cand-district', '', false);
+  document.getElementById('photo-upload-area').style.display = 'block';
+  document.getElementById('avatar-options').style.display    = 'none';
+}
+
+function setField(id, value, readonly) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  el.value    = value || '';
+  el.readOnly = readonly;
+  el.style.background = readonly ? 'var(--navy-l)' : '';
+  el.style.cursor     = readonly ? 'default'        : '';
+}
+
+// Pré-preenche datas do 2º turno
+(function(){
+  function pad(n){ return String(n).padStart(2,'0'); }
+  function toLocal(d){
+    return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())
+           +'T'+pad(d.getHours())+':'+pad(d.getMinutes());
+  }
+  var now = new Date();
+  var s = document.getElementById('sr_start');
+  var e = document.getElementById('sr_end');
+  if(s) s.value = toLocal(new Date(now.getTime() + 5*60*1000));
+  if(e) e.value = toLocal(new Date(now.getTime() + 2*60*60*1000));
+})();
+</script>
+{% if election.is_active and not election.is_paused %}
+<script>setInterval(() => refreshResults({{ election.id }}, '/admin/eleicoes/{{ election.id }}/resultados-json'), 30000);</script>
+{% endif %}
+{% endblock %}

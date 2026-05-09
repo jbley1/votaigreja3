@@ -1,0 +1,337 @@
+{% extends "base.html" %}
+{% block title %}Membros{% endblock %}
+{% block page_title %}Membros{% endblock %}
+{% block topbar_actions %}
+  <a href="{{ url_for('admin.export_users', q=search, role=role_filter, access=access_filter) }}"
+     class="btn btn-outline btn-sm" title="Exportar membros filtrados como CSV">
+    <i class="bi bi-download"></i> Exportar CSV
+  </a>
+  <a href="{{ url_for('admin.create_user') }}" class="btn btn-gold btn-sm">
+    <i class="bi bi-person-plus-fill"></i> Novo Membro
+  </a>
+{% endblock %}
+{% block content %}
+
+<!-- Resumo de acesso -->
+<div class="stats-grid" style="margin-bottom:16px;">
+  <div class="stat-card" style="cursor:pointer;" onclick="location.href='?access=never'">
+    <div class="stat-icon red"><i class="bi bi-person-x-fill"></i></div>
+    <div class="stat-info">
+      <div class="stat-value">{{ never_count }}</div>
+      <div class="stat-label">Nunca acessaram</div>
+    </div>
+  </div>
+  <div class="stat-card" style="cursor:pointer;" onclick="location.href='?access=already'">
+    <div class="stat-icon green"><i class="bi bi-person-check-fill"></i></div>
+    <div class="stat-info">
+      <div class="stat-value">{{ already_count }}</div>
+      <div class="stat-label">Já acessaram</div>
+    </div>
+  </div>
+</div>
+
+<!-- Filtros -->
+<form method="GET">
+<div class="filter-bar">
+  <div>
+    <label>Buscar</label>
+    <input type="text" name="q" class="form-control"
+           placeholder="Nome, usuário ou CPF..." value="{{ search }}">
+  </div>
+  <div>
+    <label>Tipo</label>
+    <select name="role" class="form-control">
+      <option value="">Todos os tipos</option>
+      {% for role, label in role_labels.items() %}
+      <option value="{{ role }}" {% if role_filter==role %}selected{% endif %}>{{ label }}</option>
+      {% endfor %}
+    </select>
+  </div>
+  <div>
+    <label>Acesso</label>
+    <select name="access" class="form-control">
+      <option value="" {% if not access_filter %}selected{% endif %}>Todos</option>
+      <option value="never"   {% if access_filter=='never' %}selected{% endif %}>Nunca acessaram</option>
+      <option value="already" {% if access_filter=='already' %}selected{% endif %}>Já acessaram</option>
+    </select>
+  </div>
+  <div class="filter-actions">
+    <button type="submit" class="btn btn-primary btn-sm"><i class="bi bi-search"></i> Filtrar</button>
+    <a href="{{ url_for('admin.users') }}" class="btn btn-outline btn-sm">Limpar</a>
+  </div>
+</div>
+</form>
+
+<div class="card">
+  {% if users %}
+  {# Desktop: tabela #}
+  <div class="table-wrapper users-table-desktop">
+    <table>
+      <thead>
+        <tr>
+          <th>Membro</th>
+          <th>CPF / Usuário</th>
+          <th>Igreja / Distrito</th>
+          <th>Tipo</th>
+          <th>1º Acesso</th>
+          <th>Último Acesso</th>
+          <th>Status</th>
+          <th>Ações</th>
+        </tr>
+      </thead>
+      <tbody>
+      {% for u in users %}
+      <tr>
+        <td>
+          <div style="display:flex;align-items:center;gap:10px;">
+            <div class="user-avatar-sm" style="width:34px;height:34px;font-size:13px;">
+              {% if u.avatar_path %}
+                <img src="{{ url_for('uploaded_file', filename=u.avatar_path) }}" alt="">
+              {% else %}{{ u.full_name[0].upper() }}{% endif %}
+            </div>
+            <div>
+              <strong>{{ u.full_name }}</strong>
+              {% if u.email %}<br><span style="font-size:11px;color:var(--text-2)">{{ u.email }}</span>{% endif %}
+            </div>
+          </div>
+        </td>
+        <td style="font-size:12px;">
+          {% if u.cpf %}
+            <span style="font-family:monospace;background:var(--surface-2);padding:2px 6px;border-radius:4px;">
+              {{ u.cpf_formatted }}
+            </span>
+          {% else %}
+            <span style="color:var(--text-2);">@{{ u.username }}</span>
+          {% endif %}
+        </td>
+        <td style="font-size:12px;color:var(--text-2);">
+          {{ u.church or '—' }}{% if u.district and u.church %} / {% endif %}{% if u.district %}{{ u.district }}{% endif %}
+        </td>
+        <td>
+          <span class="badge badge-{{ u.role }}">{{ role_labels.get(u.role, u.role) }}</span>
+        </td>
+        <td style="font-size:12px;">
+          {% if u.first_access_at %}
+            <span style="color:var(--green);font-weight:600;">
+              <i class="bi bi-check-circle-fill" style="font-size:11px;"></i>
+              {{ u.first_access_at.strftime('%d/%m/%Y %H:%M') }}
+            </span>
+          {% else %}
+            <span style="color:var(--red);font-weight:600;">
+              <i class="bi bi-x-circle-fill" style="font-size:11px;"></i>
+              Nunca acessou
+            </span>
+          {% endif %}
+        </td>
+        <td style="font-size:12px;color:var(--text-2);">
+          {% if u.last_login_at %}
+            {{ u.last_login_at.strftime('%d/%m/%Y %H:%M') }}
+            <br><span style="font-size:10px;">({{ u.login_count }} acesso(s))</span>
+          {% else %}—{% endif %}
+        </td>
+        <td>
+          <span class="badge {% if u.is_active %}badge-active{% else %}badge-finished{% endif %}">
+            {{ 'Ativo' if u.is_active else 'Inativo' }}
+          </span>
+        </td>
+        <td>
+          <div style="display:flex;gap:4px;flex-wrap:wrap;">
+            <!-- Mudar tipo -->
+            {% if current_user.is_operator and u.id != current_user.id %}
+            <button type="button" class="btn btn-sm btn-icon btn-outline"
+                    onclick="openRoleModal({{ u.id }}, '{{ u.full_name }}', '{{ u.role }}')"
+                    title="Alterar tipo de usuário">
+              <i class="bi bi-person-gear" style="color:var(--navy)"></i>
+            </button>
+            {% endif %}
+            <!-- Toggle ativo/inativo -->
+            <form method="POST" action="{{ url_for('admin.toggle_user', uid=u.id) }}" style="display:inline;">
+              <button type="submit" class="btn btn-sm btn-icon btn-outline"
+                      title="{{ 'Desativar' if u.is_active else 'Ativar' }}">
+                <i class="bi bi-{{ 'toggle-on' if u.is_active else 'toggle-off' }}"
+                   style="color:{{ 'var(--green)' if u.is_active else 'var(--text-3)' }}"></i>
+              </button>
+            </form>
+            <!-- Redefinir senha -->
+            <button type="button" class="btn btn-sm btn-icon btn-outline"
+                    onclick="openResetModal({{ u.id }}, '{{ u.full_name }}')" title="Redefinir senha">
+              <i class="bi bi-key-fill" style="color:var(--gold)"></i>
+            </button>
+            <!-- Excluir conta -->
+            {% if u.id != current_user.id %}
+            <form id="del-u-{{ u.id }}" method="POST"
+                  action="{{ url_for('admin.delete_user', uid=u.id) }}" style="display:inline;">
+              <button type="button" class="btn btn-sm btn-icon btn-outline"
+                      onclick="confirmDelete('Excluir permanentemente {{ u.full_name }}? Esta ação não pode ser desfeita.','del-u-{{ u.id }}')"
+                      title="Excluir conta">
+                <i class="bi bi-trash-fill" style="color:var(--red)"></i>
+              </button>
+            </form>
+            {% endif %}
+          </div>
+        </td>
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  {# Mobile: cards #}
+  <div class="users-cards-mobile">
+    {% for u in users %}
+    <div class="user-card-item">
+      <div class="user-card-top">
+        <div style="display:flex;align-items:center;gap:10px;flex:1;min-width:0;">
+          <div class="user-avatar-sm" style="width:40px;height:40px;font-size:15px;flex-shrink:0;">
+            {% if u.avatar_path %}<img src="{{ url_for('uploaded_file', filename=u.avatar_path) }}" alt="">
+            {% else %}{{ u.full_name[0].upper() }}{% endif %}
+          </div>
+          <div style="min-width:0;">
+            <strong style="display:block;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">{{ u.full_name }}</strong>
+            <span style="font-size:11px;color:var(--text-2);">
+              {% if u.cpf %}{{ u.cpf_formatted }}{% else %}@{{ u.username }}{% endif %}
+            </span>
+          </div>
+        </div>
+        <div style="display:flex;gap:4px;align-items:center;flex-shrink:0;">
+          <span class="badge badge-{{ u.role }}">{{ role_labels.get(u.role, u.role) }}</span>
+          <span class="badge {% if u.is_active %}badge-active{% else %}badge-finished{% endif %}">
+            {{ 'Ativo' if u.is_active else 'Inativo' }}
+          </span>
+        </div>
+      </div>
+      <div class="user-card-meta">
+        {% if u.church or u.district %}
+        <span><i class="bi bi-building"></i> {{ u.church or '' }}{% if u.church and u.district %} / {% endif %}{{ u.district or '' }}</span>
+        {% endif %}
+        {% if u.first_access_at %}
+          <span style="color:var(--green);"><i class="bi bi-check-circle-fill"></i> 1º acesso {{ u.first_access_at.strftime('%d/%m/%Y') }}</span>
+        {% else %}
+          <span style="color:var(--red);"><i class="bi bi-x-circle-fill"></i> Nunca acessou</span>
+        {% endif %}
+        {% if u.last_login_at %}
+          <span><i class="bi bi-clock"></i> Último acesso {{ u.last_login_at.strftime('%d/%m/%Y') }}</span>
+        {% endif %}
+      </div>
+      <div class="user-card-actions">
+        {% if current_user.is_operator and u.id != current_user.id %}
+        <button type="button" class="btn btn-sm btn-outline"
+                onclick="openRoleModal({{ u.id }}, '{{ u.full_name }}', '{{ u.role }}')">
+          <i class="bi bi-person-gear" style="color:var(--navy)"></i> Tipo
+        </button>
+        {% endif %}
+        <form method="POST" action="{{ url_for('admin.toggle_user', uid=u.id) }}" style="display:contents;">
+          <button type="submit" class="btn btn-sm btn-outline" title="{{ 'Desativar' if u.is_active else 'Ativar' }}">
+            <i class="bi bi-{{ 'toggle-on' if u.is_active else 'toggle-off' }}"
+               style="color:{{ 'var(--green)' if u.is_active else 'var(--text-3)' }}"></i>
+            {{ 'Desativar' if u.is_active else 'Ativar' }}
+          </button>
+        </form>
+        <button type="button" class="btn btn-sm btn-outline" onclick="openResetModal({{ u.id }}, '{{ u.full_name }}')">
+          <i class="bi bi-key-fill" style="color:var(--gold)"></i> Senha
+        </button>
+        {% if u.id != current_user.id %}
+        <form id="del-um-{{ u.id }}" method="POST" action="{{ url_for('admin.delete_user', uid=u.id) }}" style="display:contents;"></form>
+        <button type="button" class="btn btn-sm btn-outline"
+          onclick="confirmDelete('Excluir {{ u.full_name }}?','del-um-{{ u.id }}')">
+          <i class="bi bi-trash-fill" style="color:var(--red)"></i>
+        </button>
+        {% endif %}
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+  {% else %}
+  <div class="empty-state">
+    <div class="empty-state-icon"><i class="bi bi-people"></i></div>
+    <h3>Nenhum membro encontrado</h3>
+  </div>
+  {% endif %}
+</div>
+
+<!-- Modal reset senha -->
+<div class="modal-overlay" id="reset-modal">
+  <div class="modal-box">
+    <div class="modal-icon">🔑</div>
+    <div class="modal-title">Redefinir Senha</div>
+    <div class="modal-text">Definir nova senha para <strong id="reset-user-name"></strong></div>
+    <form method="POST" id="reset-form">
+      <div class="form-group" style="text-align:left;">
+        <label class="form-label">Nova Senha <span class="required">*</span></label>
+        <input type="password" name="new_password" class="form-control"
+               placeholder="mínimo 6 caracteres" required>
+      </div>
+      <div class="modal-actions">
+        <button type="button" class="btn btn-outline"
+                onclick="document.getElementById('reset-modal').classList.remove('active')">
+          Cancelar
+        </button>
+        <button type="submit" class="btn btn-gold">Salvar</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Modal alterar tipo -->
+<div class="modal-overlay" id="role-modal">
+  <div class="modal-box">
+    <div class="modal-icon">👤</div>
+    <div class="modal-title">Alterar Tipo de Usuário</div>
+    <div class="modal-text" style="margin-bottom:14px;">
+      Alterar tipo de <strong id="role-user-name"></strong>
+    </div>
+    <form method="POST" id="role-form">
+      <div class="form-group" style="text-align:left;">
+        <label class="form-label">Novo Tipo <span class="required">*</span></label>
+        <select name="new_role" id="role-select" class="form-control">
+          {% for role, label in role_labels.items() %}
+          <option value="{{ role }}"
+            {% if not current_user.is_admin and role == 'admin' %}disabled{% endif %}>
+            {{ label }}
+          </option>
+          {% endfor %}
+        </select>
+        <div class="form-hint" id="role-hint" style="margin-top:6px;"></div>
+      </div>
+      <div class="modal-actions">
+        <button type="button" class="btn btn-outline"
+                onclick="document.getElementById('role-modal').classList.remove('active')">
+          Cancelar
+        </button>
+        <button type="submit" class="btn btn-primary">
+          <i class="bi bi-person-gear"></i> Alterar
+        </button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}
+{% block extra_scripts %}
+<script>
+function openResetModal(uid, name) {
+  document.getElementById('reset-user-name').textContent = name;
+  document.getElementById('reset-form').action = `/admin/usuarios/${uid}/reset-senha`;
+  document.getElementById('reset-modal').classList.add('active');
+}
+
+const roleHints = {
+  voter:    'Pode votar nas eleições. Não acessa o painel administrativo.',
+  operator: 'Gerencia eleições e membros. Não pode criar outros admins.',
+  viewer:   'Visualiza resultados e relatórios. Não vota nem gerencia.',
+  admin:    'Acesso total ao sistema, incluindo criação de outros admins.',
+};
+
+function openRoleModal(uid, name, currentRole) {
+  document.getElementById('role-user-name').textContent = name;
+  document.getElementById('role-form').action = `/admin/usuarios/${uid}/alterar-tipo`;
+  const sel = document.getElementById('role-select');
+  sel.value = currentRole;
+  document.getElementById('role-hint').textContent = roleHints[currentRole] || '';
+  document.getElementById('role-modal').classList.add('active');
+}
+
+document.getElementById('role-select').addEventListener('change', function() {
+  document.getElementById('role-hint').textContent = roleHints[this.value] || '';
+});
+</script>
+{% endblock %}

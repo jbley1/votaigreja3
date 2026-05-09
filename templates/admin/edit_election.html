@@ -1,0 +1,96 @@
+{% extends "base.html" %}
+{% block title %}Editar Eleição{% endblock %}
+{% block page_title %}Editar Eleição{% endblock %}
+{% block content %}
+<div style="max-width:720px;">
+  <a href="{{ url_for('admin.election_detail', eid=election.id) }}" class="btn btn-outline btn-sm mb-3"><i class="bi bi-arrow-left"></i> Voltar</a>
+  <div class="card">
+    <div class="card-header"><div class="card-title"><i class="bi bi-pencil-fill text-gold"></i> Editar: {{ election.title }}</div></div>
+    <div class="card-body">
+      <form method="POST" enctype="multipart/form-data">
+        <div class="form-group">
+          <label class="form-label">Título <span class="required">*</span></label>
+          <input type="text" name="title" class="form-control" value="{{ election.title }}" required>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">Cargo <span class="required">*</span></label>
+            <input type="text" name="position" class="form-control" value="{{ election.position }}" required>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Local</label>
+            <input type="text" name="location" class="form-control" value="{{ election.location or '' }}">
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Descrição</label>
+          <textarea name="description" class="form-control" rows="3">{{ election.description or '' }}</textarea>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">Início</label>
+            <input type="datetime-local" name="start_date" class="form-control" value="{{ election.start_date.strftime('%Y-%m-%dT%H:%M') }}" required>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Término</label>
+            <input type="datetime-local" name="end_date" class="form-control" value="{{ election.end_date.strftime('%Y-%m-%dT%H:%M') }}" required>
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">Tipo de Voto</label>
+            <select name="vote_type" class="form-control" onchange="onVoteTypeChange(this.value)">
+              {% for vt in vote_types %}
+              <option value="{{ vt }}" {% if election.vote_type==vt %}selected{% endif %}>
+                {{ {'single':'Voto Único','multiple':'Múltipla Escolha','ranking':'Ranking'}.get(vt, vt) }}
+              </option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="form-group" id="max-choices-group" style="{{ 'display:none' if election.vote_type=='single' else '' }}">
+            <label class="form-label">Máx. escolhas</label>
+            <input type="number" name="max_choices" id="max-choices-input" class="form-control" value="{{ election.max_choices }}" min="1" max="20" oninput="onMaxChoicesChange(this.value)">
+          </div>
+          <div class="form-group" id="num-winners-group" style="{{ 'display:none' if election.vote_type != 'ranking' else '' }}">
+            <label class="form-label">Quantidade de eleitos</label>
+            <input type="number" name="num_winners" id="num-winners-input" class="form-control" value="{{ election.num_winners }}" min="1">
+            <div class="form-hint">Quantos serão eleitos em ordem (ex: 3 = os três mais votados). Deve ser ≤ Máximo de escolhas.</div>
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="form-check">
+            <input type="checkbox" name="results_public" {% if election.results_public %}checked{% endif %}>
+            <span>Resultados visíveis para eleitores</span>
+          </label>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Nova imagem de capa</label>
+          <input type="file" name="cover_image" class="form-control" accept="image/*">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Ação de Status</label>
+          <select name="status_action" class="form-control">
+            <option value="">— Manter atual ({{ election.computed_status }}) —</option>
+            {% if election.computed_status != 'finished' %}
+            <option value="finish">Encerrar eleição agora</option>
+            {% else %}
+            <option value="reopen">Reabrir eleição</option>
+            {% endif %}
+          </select>
+        </div>
+        <div style="display:flex;gap:12px;justify-content:flex-end;">
+          <a href="{{ url_for('admin.election_detail', eid=election.id) }}" class="btn btn-outline">Cancelar</a>
+          <button type="submit" class="btn btn-gold"><i class="bi bi-check-circle-fill"></i> Salvar</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}
+{% block extra_scripts %}
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+  onVoteTypeChange('{{ election.vote_type }}');
+});
+</script>
+{% endblock %}
